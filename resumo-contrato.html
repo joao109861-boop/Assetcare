@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'index.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Resumo do Contrato</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <script>
+                    (function(){
+                        const uData = sessionStorage.getItem('assetcare_user');
+                        if (uData) {
+                            const u = JSON.parse(uData);
+                            document.currentScript.insertAdjacentHTML('beforebegin', `
+                                <span style="font-size: 14px; font-weight: 600; color: var(--text-dark); margin-right: 16px;">Olá, ${u.nome}</span>
+                                <a href="${u.nivel_acesso === 'Administrador' ? 'dashboard-admin.html' : 'dashboard-cliente.html'}" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white; display:flex; align-items:center; justify-content:center; text-decoration:none; margin-right: 8px;">Painel</a>
+                            `);
+                        }
+                    })();
+                </script>
+                <button class="btn btn-outline btn-sm" id="btn-logout" onclick="sessionStorage.removeItem('assetcare_user'); sessionStorage.removeItem('id_contrato_ativo'); window.location.href='login.html'" style="padding: 6px 16px; font-size:12px; cursor: pointer;">Sair</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <div class="page-header">
+            <div>
+                <p style="font-size:13px; color:var(--text-muted); font-weight:500; margin-bottom:2px;" id="cliente-label">—</p>
+                <div style="display: flex; align-items: baseline; gap: 15px; flex-wrap: wrap;">
+                    <h1 class="page-title" style="margin: 0;">Resumo do Contrato</h1>
+                    <span id="contrato-duracao-badge" style="background-color: var(--primary-color); color: white; padding: 4px 12px; border-radius: 50px; font-size: 13px; font-weight: 700; display: none;">Duração: -- meses</span>
+                    <span id="contrato-tempo-restante-badge" style="background-color: #f59e0b; color: white; padding: 4px 12px; border-radius: 50px; font-size: 13px; font-weight: 700; display: none;">Tempo Restante: --</span>
+                    <button id="btn-solicitar-renovacao" class="btn btn-warning" style="display: none; padding: 4px 12px; font-size: 11px; height: auto; border-radius: 50px; line-height: 1.2;">Solicitar Renovação</button>
+                </div>
+                <p class="page-subtitle" id="contrato-codigo">Consolidação de ativos do portfólio AssetCare</p>
+            </div>
+            <div style="display:flex; gap:12px; align-items:center;">
+                <button onclick="window.history.back()" class="btn btn-outline" style="height:42px; padding: 0 16px;">← Voltar</button>
+                <a id="btn-editar-gerador" href="gerador-contrato.html" class="btn" style="text-decoration:none; background:#2563eb; color:white; height:42px; padding: 0 16px; display:inline-flex; align-items:center; gap:6px; font-weight:600; border-radius:6px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                    Editar / Emitir Minuta
+                </a>
+                <a href="simulador.html" class="btn btn-primary" style="text-decoration:none;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    Novo Ativo
+                </a>
+            </div>
+        </div>
+
+        <!-- Indicadores Globais -->
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <span class="kpi-label">Ativos no Contrato</span>
+                <strong class="kpi-value" id="kpi-ativos">0</strong>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Receita Mensal Total</span>
+                <strong class="kpi-value" id="kpi-receita">$ 0,00</strong>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Total On-Boarding</span>
+                <strong class="kpi-value" id="kpi-onboarding">$ 0,00</strong>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Status</span>
+                <strong class="kpi-value" id="kpi-status" style="color: #3B82F6;">Em Simulação</strong>
+            </div>
+        </div>
+
+        <!-- Tabela de Ativos -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h2 class="card-title">Portfólio de Ativos</h2>
+            </div>
+            <div class="table-responsive">
+                <table class="data-table" id="table-assets">
+                    <thead>
+                        <tr>
+                            <th>TAG</th>
+                            <th>Tipo de Ativo</th>
+                            <th>Modalidade</th>
+                            <th>Categoria Resposta</th>
+                            <th>Preditivo</th>
+                            <th>On-Boarding</th>
+                            <th>Mensalidade Bruta</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-ativos">
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4" id="msg-vazio">
+                                Carregando ativos...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Botão Executar Contrato -->
+        <div style="display: flex; justify-content: flex-end; margin-top: 24px; margin-bottom: 32px; gap: 12px;">
+            <button onclick="window.history.back()" class="btn btn-outline">
+                ← Voltar
+            </button>
+            <button class="btn btn-primary" id="btn-executar-contrato">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;">
+                    <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                </svg>
+                Executar Contrato
+            </button>
+            
+            <button class="btn btn-primary" id="btn-aprovar-contrato" style="display: none; background-color: #10B981; border-color: #10B981; padding: 0 20px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                Aprovar Contrato
+            </button>
+            <button class="btn btn-danger" id="btn-negar-contrato" style="display: none; background-color: #ef4444; border-color: #ef4444; color: white; padding: 0 20px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                Recusar Proposta
+            </button>
+        </div>
+        <!-- Acesso Rápido para Administrador -->
+        <script>
+            (function(){
+                const uData = sessionStorage.getItem('assetcare_user');
+                if (uData) {
+                    const u = JSON.parse(uData);
+                    if (u.nivel_acesso === 'Administrador') {
+                        document.write(`
+                            <div class="admin-quick-access no-print" style="margin-top: 40px; border-top: 1px dashed var(--border-color); padding-top: 20px;">
+                                <h3 style="font-size: 16px; font-weight: 600; color: var(--text-dark); margin-bottom: 15px;">⚡ Acesso Rápido</h3>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+                                    <a href="estoque-estrategico.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #dcfce7; color: #166534; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Estoque Estratégico</span>
+                                    </a>
+                                    <a href="clientes.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #e0f2fe; color: #0ea5e9; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Gestão de Clientes</span>
+                                    </a>
+                                    <a href="usuarios.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #fef08a; color: #854d0e; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Controle de Acessos</span>
+                                    </a>
+                                </div>
+                            </div>
+                        `);
+                    }
+                }
+            })();
+        </script>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const formatCurrency = (v) => '$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            // --- Auth Guard ---
+            const userData = sessionStorage.getItem('assetcare_user');
+            if (!userData) { window.location.href = 'login.html'; return; }
+            const user = JSON.parse(userData);
+
+            const tableAssets = document.getElementById('table-assets');
+            const userIsAdmin = user.nivel_acesso === 'Administrador';
+
+            if (userIsAdmin && tableAssets) {
+                const th = document.createElement('th');
+                th.textContent = 'Valor Estimado';
+                const theadTr = tableAssets.querySelector('thead tr');
+                if (theadTr && theadTr.children.length >= 6) {
+                    theadTr.insertBefore(th, theadTr.children[5]);
+                }
+            }
+            
+            // ADMIN LABEL FIX
+            const labelCliente = document.getElementById('cliente-label');
+            if (user.nivel_acesso === 'Administrador') {
+                const targetNome = sessionStorage.getItem('admin_target_nome');
+                const targetUnidade = sessionStorage.getItem('admin_target_unidade');
+                if (targetNome && targetUnidade) {
+                    labelCliente.textContent = `${targetNome} - ${targetUnidade}`;
+                } else if (targetNome) {
+                    labelCliente.textContent = `${targetNome} - Visão Geral do Contrato`;
+                } else {
+                    labelCliente.textContent = 'IHTECH - Visão Geral do Contrato';
+                }
+            } else {
+                labelCliente.textContent = `Cliente: ${user.nome_empresa}`;
+            }
+
+            // --- Logout ---
+            const btnLogout = document.getElementById('btn-logout');
+            if (btnLogout) {
+                btnLogout.addEventListener('click', () => {
+                    sessionStorage.removeItem('assetcare_user');
+                    sessionStorage.removeItem('id_contrato_ativo');
+                    window.location.href = 'login.html';
+                });
+            }
+
+            const idContrato = sessionStorage.getItem('id_contrato_ativo');
+            const tbody      = document.getElementById('tbody-ativos');
+            const msgVazio   = document.getElementById('msg-vazio');
+
+            if (!idContrato) {
+                msgVazio.textContent = 'Nenhum contrato em simulação. Clique em "Novo Ativo" para começar.';
+                return;
+            }
+
+            const btnEdMinuta = document.getElementById('btn-editar-gerador');
+            if (btnEdMinuta) {
+                btnEdMinuta.href = `gerador-contrato.html?id_contrato=${idContrato}`;
+            }
+
+            // --- Carregar ativos do contrato ---
+            try {
+                const resp = await fetch(`/api/ativos-contrato?id_contrato=${idContrato}`);
+                if (!resp.ok) throw new Error();
+                const ativos = await resp.json();
+
+                tbody.innerHTML = '';
+
+                if (ativos.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="${userIsAdmin ? 8 : 7}" class="text-center text-muted py-4">Nenhum ativo adicionado ao contrato ainda.</td></tr>`;
+                } else {
+                    let totalMensal = 0, totalOnboarding = 0;
+                    ativos.forEach(a => {
+                        totalMensal    += a.mensalidade_bruta || 0;
+                        totalOnboarding += a.onboarding || 0;
+                        let urlOnboarding = 'onboarding-motor.html'; // Default para motores por enquanto
+                        if (a.tipo_ativo && a.tipo_ativo.toLowerCase().includes('compressor')) {
+                            urlOnboarding = 'onboarding-compressor.html';
+                        }
+                        if (a.tipo_ativo && a.tipo_ativo.toLowerCase().includes('transmissor de temperatura')) {
+                            urlOnboarding = 'onboarding-inst-temperatura.html';
+                        }
+                        if (a.tipo_ativo && (a.tipo_ativo.toLowerCase().includes('inversor') || a.tipo_ativo.toLowerCase().includes('painel'))) {
+                            urlOnboarding = 'onboarding-inv-frequencia.html';
+                        }
+                        if (a.tipo_ativo && a.tipo_ativo.includes('PLC')) {
+                            urlOnboarding = 'onboarding-plc.html';
+                        }
+                        if (a.tipo_ativo && a.tipo_ativo.includes('CARTÃO')) {
+                            urlOnboarding = 'onboarding-cartao.html';
+                        }
+                        if (a.tipo_ativo && a.tipo_ativo.includes('INTERFACE')) {
+                            urlOnboarding = 'onboarding-interface.html';
+                        }
+
+                        // Desvio para a visão de detalhes do cliente
+                        if (user.nivel_acesso === 'Cliente') {
+                            urlOnboarding = urlOnboarding.replace('onboarding-', 'detalhes-ativo-');
+                        }
+
+                        const tr = document.createElement('tr');
+                        let valorEstimadoTd = '';
+                        if (userIsAdmin) {
+                            valorEstimadoTd = `<td style="color:#10B981;font-weight:500;">${a.valor_estimado ? formatCurrency(a.valor_estimado) : '—'}</td>`;
+                        }
+                        tr.innerHTML = `
+                            <td><strong>${a.tag}</strong></td>
+                            <td>${a.tipo_ativo}</td>
+                            <td><span style="display:inline-block;padding:3px 10px;border-radius:10px;font-size:11px;font-weight:700;background:#e0f2fe;color:#0369a1;">${a.modalidade}</span></td>
+                            <td>${a.sla}</td>
+                            <td>${a.preditivo}</td>
+                            ${valorEstimadoTd}
+                            <td style="color:#F59E0B;font-weight:500;">${formatCurrency(a.onboarding)}</td>
+                            <td style="color:var(--primary-color);font-weight:700; display:flex; justify-content:space-between; align-items:center;">
+                                <span>${formatCurrency(a.mensalidade_bruta)}</span>
+                                <div style="display:flex; gap:6px; align-items:center;">
+                                    ${a.datasheet_url ? `
+                                        <a href="${a.datasheet_url}" target="_blank" download title="Baixar Datasheet (PDF)" style="background:#10b981; color:white; border:none; padding: 2px 6px; border-radius:4px; display:flex; align-items:center; gap:2px; text-decoration:none; font-weight:600; cursor:pointer; font-size:11px;">
+                                            📄 PDF
+                                        </a>
+                                    ` : ''}
+                                    <a href="etiqueta-qr.html?id_ativo=${a.id_ativo}" target="_blank" title="Imprimir Etiqueta QR Code" style="background:#0f172a; color:white; border:none; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; text-decoration:none; font-weight:bold; cursor:pointer;">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                                    </a>
+                                    <a href="${urlOnboarding}?id_ativo=${a.id_ativo}" class="btn-onboarding" title="Acessar Onboarding" style="background:#0ea5e9; color:white; border:none; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; text-decoration:none; font-weight:bold; cursor:pointer;">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                    </a>
+                                    <button onclick="removerAtivo(${a.id_ativo})" class="btn-remove-ativo" title="Remover Ativo de Simulação" style="background:#ef4444; color:white; border:none; width:22px; height:22px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; cursor:pointer; font-size:16px; line-height:1;">-</button>
+                                </div>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+
+                    // Linha de Valor Total
+                    const trTotal = document.createElement('tr');
+                    trTotal.style.backgroundColor = '#f8fafc';
+                    let valorEstimadoTotalTd = '';
+                    if (userIsAdmin) {
+                        const totalEstimado = ativos.reduce((sum, a) => sum + (a.valor_estimado || 0), 0);
+                        valorEstimadoTotalTd = `<td style="color:#10B981;font-weight:700; font-size:14px;">${formatCurrency(totalEstimado)}</td>`;
+                    }
+                    trTotal.innerHTML = `
+                        <td colspan="5" style="text-align:right; font-weight:700; font-size:13px; color:var(--text-dark);">VALOR TOTAL</td>
+                        ${valorEstimadoTotalTd}
+                        <td style="color:#F59E0B;font-weight:700; font-size:14px;">${formatCurrency(totalOnboarding)}</td>
+                        <td style="color:var(--primary-color);font-weight:700; font-size:14px;">${formatCurrency(totalMensal)}</td>
+                    `;
+                    tbody.appendChild(trTotal);
+
+                    document.getElementById('kpi-ativos').textContent    = ativos.length;
+                    document.getElementById('kpi-receita').textContent    = formatCurrency(totalMensal);
+                    document.getElementById('kpi-onboarding').textContent = formatCurrency(totalOnboarding);
+                }
+
+                // ADMIN URL FIX PARA FETCH DE CONTRATOS GLOBAIS
+                try {
+                    let fetchContractUrl = '/api/contratos';
+                    if (user.nivel_acesso !== 'Administrador') {
+                        fetchContractUrl += `?id_cliente=${user.id_cliente}`;
+                    }
+
+                    const cResp = await fetch(fetchContractUrl);
+                    if (cResp.ok) {
+                        const contratosList = await cResp.json();
+                        const contratoInfo = contratosList.find(c => String(c.id_contrato) === String(idContrato));
+                        
+                        if (contratoInfo) {
+                            document.getElementById('contrato-codigo').textContent = contratoInfo.codigo_contrato;
+
+                            // Preencher Badge de Duração
+                            const badgeDuracao = document.getElementById('contrato-duracao-badge');
+                            if (badgeDuracao) {
+                                badgeDuracao.textContent = `Duração: ${contratoInfo.duracao_meses || 24} meses`;
+                                badgeDuracao.style.display = 'inline-block';
+                            }
+
+                            // Tempo Restante (Apenas para Clientes)
+                            if (user.nivel_acesso === 'Cliente' && contratoInfo.data_renovacao) {
+                                const dataRenovacao = new Date(contratoInfo.data_renovacao);
+                                const hoje = new Date();
+                                const diffTime = dataRenovacao - hoje;
+                                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                                
+                                const badgeTempoRestante = document.getElementById('contrato-tempo-restante-badge');
+                                const btnRenovacao = document.getElementById('btn-solicitar-renovacao');
+                                
+                                if (badgeTempoRestante) {
+                                    if (diffDays <= 0) {
+                                        badgeTempoRestante.textContent = 'Contrato Expirado';
+                                        badgeTempoRestante.style.backgroundColor = '#ef4444';
+                                    } else {
+                                        const diffMonths = diffDays / 30.44;
+                                        if (diffMonths >= 1) {
+                                            badgeTempoRestante.textContent = `Termina em: ${Math.floor(diffMonths)} ${Math.floor(diffMonths) === 1 ? 'mês' : 'meses'}`;
+                                        } else {
+                                            badgeTempoRestante.textContent = `Termina em: ${diffDays} ${diffDays === 1 ? 'dia' : 'dias'}`;
+                                        }
+                                    }
+                                    badgeTempoRestante.style.display = 'inline-block';
+                                }
+                                
+                                // Mostrar botão de renovação se faltar 2 meses ou menos
+                                const diffMonths = diffDays / 30.44;
+                                if (diffMonths <= 2 && btnRenovacao) {
+                                    btnRenovacao.style.display = 'inline-block';
+                                    btnRenovacao.onclick = () => {
+                                        alert('Solicitação de Renovação enviada com sucesso para a IHTECH!');
+                                    };
+                                }
+                            }
+                            document.getElementById('kpi-status').textContent = contratoInfo.status;
+                            if (contratoInfo.status === 'Solicitado') {
+                                document.getElementById('kpi-status').style.color = '#F59E0B';
+                                if (user.nivel_acesso !== 'Administrador') {
+                                    const btnAp = document.getElementById('btn-aprovar-contrato');
+                                    const btnNg = document.getElementById('btn-negar-contrato');
+                                    if(btnAp) btnAp.style.display = 'flex';
+                                    if(btnNg) btnNg.style.display = 'flex';
+                                }
+                            }
+                            if (contratoInfo.status === 'Ativo') document.getElementById('kpi-status').style.color = '#10B981';
+                            if (contratoInfo.status === 'Negado') {
+                                document.getElementById('kpi-status').style.color = '#EF4444';
+                                if (contratoInfo.motivo_recusa) {
+                                    const trTotal = document.querySelector('#tbody-ativos tr:last-child');
+                                    if(trTotal) {
+                                        const trMotivo = document.createElement('tr');
+                                        trMotivo.innerHTML = `<td colspan="8" style="color: #EF4444; background: #FEF2F2; padding: 12px; font-size: 13px;"><strong>Motivo da Recusa:</strong> ${contratoInfo.motivo_recusa}</td>`;
+                                        trTotal.parentNode.appendChild(trMotivo);
+                                    }
+                                }
+                            }
+
+                            // --- MODO SOMENTE LEITURA ---
+                            if (contratoInfo.status !== 'Em Simulação' && contratoInfo.status !== 'Negado') {
+                                const btnNovoAtivo = document.querySelector('.page-header .btn-primary');
+                                if (btnNovoAtivo) btnNovoAtivo.style.display = 'none';
+
+                                const btnExecutar = document.getElementById('btn-executar-contrato');
+                                if (btnExecutar) btnExecutar.style.display = 'none';
+
+                                const btnRemoverAtivos = document.querySelectorAll('.btn-remove-ativo');
+                                btnRemoverAtivos.forEach(btn => btn.style.display = 'none');
+                            }
+                        }
+                    }
+                } catch(_) {}
+
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#ef4444;padding:30px;">Erro ao carregar ativos. Verifique se o servidor está rodando.</td></tr>';
+            }
+
+            // --- Função Global para Remover Ativo ---
+            window.removerAtivo = async (id_ativo) => {
+                if (!confirm('Deseja realmente remover este ativo da simulação?')) return;
+                try {
+                    const resp = await fetch(`/api/ativos-contrato/${id_ativo}`, {
+                        method: 'DELETE'
+                    });
+                    if (resp.ok) {
+                        alert('Ativo removido.');
+                        window.location.reload();
+                    } else {
+                        alert('Erro ao remover ativo.');
+                    }
+                } catch (e) {
+                    alert('Erro de conexão ao remover ativo.');
+                }
+            };
+
+            // --- Botão Executar Contrato ---
+            document.getElementById('btn-executar-contrato').addEventListener('click', async () => {
+                if (!idContrato) { alert('Nenhum contrato em simulação.'); return; }
+
+                const confirmou = confirm('Deseja executar este contrato? O status será alterado para "Solicitado".');
+                if (!confirmou) return;
+
+                const btn = document.getElementById('btn-executar-contrato');
+                btn.disabled = true;
+                btn.textContent = 'Processando...';
+
+                try {
+                    const resp = await fetch(`/api/contratos/${idContrato}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: 'Solicitado' })
+                    });
+
+                    if (resp.ok) {
+                        sessionStorage.removeItem('id_contrato_ativo');
+                        alert('Contrato gerado com sucesso!');
+                        window.location.href = 'contratos.html';
+                    } else {
+                        alert('Erro ao executar contrato.');
+                        btn.disabled = false;
+                        btn.textContent = 'Executar Contrato';
+                    }
+                } catch (e) {
+                    alert('Erro de conexão.');
+                    btn.disabled = false;
+                    btn.textContent = 'Executar Contrato';
+                }
+            });
+            // --- Eventos de Aprovação Cliente ---
+            const btnAprovar = document.getElementById('btn-aprovar-contrato');
+            if (btnAprovar) {
+                btnAprovar.addEventListener('click', async () => {
+                    if (!confirm('Deseja aprovar os valores e ativar este contrato?')) return;
+                    btnAprovar.disabled = true; btnAprovar.textContent = 'Aprovando...';
+                    try {
+                        const resp = await fetch(`/api/contratos/${idContrato}`, {
+                            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: 'Ativo' })
+                        });
+                        if (resp.ok) {
+                            alert('Contrato Aprovado! Bem-vindo ao AssetCare.');
+                            window.location.href = 'contratos.html';
+                        }
+                    } catch (e) { alert('Erro de conexão.'); btnAprovar.disabled = false; }
+                });
+            }
+
+            const btnNegar = document.getElementById('btn-negar-contrato');
+            if (btnNegar) {
+                btnNegar.addEventListener('click', async () => {
+                    const motivo = prompt('Por favor, informe o motivo da recusa (para que a IHTECH possa ajustar a proposta):');
+                    if (motivo === null) return;
+                    if (motivo.trim() === '') { alert('O motivo é obrigatório para recusar a proposta.'); return; }
+                    
+                    btnNegar.disabled = true; btnNegar.textContent = 'Recusando...';
+                    try {
+                        const resp = await fetch(`/api/contratos/${idContrato}`, {
+                            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: 'Negado', motivo_recusa: motivo })
+                        });
+                        if (resp.ok) {
+                            alert('Proposta Recusada. O administrador foi notificado do motivo.');
+                            window.location.href = 'contratos.html';
+                        }
+                    } catch (e) { alert('Erro de conexão.'); btnNegar.disabled = false; }
+                });
+            }
+
+        });
+    </script>
+</body>
+
+</html>

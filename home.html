@@ -1,0 +1,70 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'index.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare by IHTECH - Home</title>
+    <!-- Google Fonts: Montserrat para manter a identidade corporativa/industrial -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <a href="login.html" class="nav-link">Acessar Conta</a>
+                <a href="cadastro-clientes.html" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white;">Cadastro</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content text-center" style="min-height: 50vh; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+        <h1 class="page-title" style="font-size: 36px; margin-bottom: 20px;">Bem-vindo ao AssetCare</h1>
+        <p class="page-subtitle" style="font-size: 18px; max-width: 600px;">Plataforma inteligente da IHTECH para gestão e precificação de Contratos de Serviço e Ativos Industriais.</p>
+        
+        <div class="mt-4" style="width: 100%; margin-top: 40px;">
+            <img src="assets/img/banner_frota.png" alt="AssetCare Institucional" style="width: 100%; height: auto; border-radius: var(--radius-md); box-shadow: var(--shadow-md); display: block;">
+        </div>
+    </main>
+
+    <!-- Barra Inferior (Footer Base) -->
+    <footer style="background-color: var(--primary-color); color: white; padding: 20px 0; text-align: center; margin-top: auto;">
+        <div class="container">
+            <p style="font-size: 14px; opacity: 0.8;">&copy; 2026 IHTECH - Todos os direitos reservados.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const userData = sessionStorage.getItem('assetcare_user');
+            if (userData) {
+                const user = JSON.parse(userData);
+                const navLinks = document.querySelector('.nav-links');
+                navLinks.innerHTML = `
+                    <span style="font-size: 14px; font-weight: 600; color: var(--text-dark); margin-right: 16px;">Olá, ${user.nome}</span>
+                    <a href="${user.nivel_acesso === 'Administrador' ? 'dashboard-admin.html' : 'dashboard-cliente.html'}" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white; display:flex; align-items:center; justify-content:center; text-decoration:none; margin-right: 8px;">Painel</a>
+                    <button id="btn-logout-home" class="btn btn-outline btn-sm" style="padding: 6px 16px; font-size:12px; cursor: pointer;">Sair</button>
+                `;
+
+                document.getElementById('btn-logout-home').addEventListener('click', () => {
+                    sessionStorage.removeItem('assetcare_user');
+                    window.location.href = 'login.html';
+                });
+            }
+        });
+    </script>
+</body>
+</html>

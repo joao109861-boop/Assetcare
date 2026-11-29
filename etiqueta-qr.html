@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Etiqueta QR Code do Ativo</title>
+    
+    <!-- Google Fonts: Montserrat -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: #f1f5f9;
+            color: #0f172a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 30px 16px;
+            min-height: 100vh;
+        }
+
+        /* Barra de Ações (Oculta na Impressão) */
+        .toolbar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-tool {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .btn-print {
+            background: #0284c7;
+            color: white;
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+        }
+
+        .btn-print:hover {
+            background: #0369a1;
+        }
+
+        .btn-view {
+            background: #0f172a;
+            color: white;
+        }
+
+        .btn-back {
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        /* ── Etiqueta Padrão Industrial (100mm x 60mm) ── */
+        .etiqueta-container {
+            width: 100mm;
+            height: 62mm;
+            background: white;
+            border: 2px solid #0f172a;
+            border-radius: 8px;
+            padding: 4mm 5mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Faixa Superior com Logo e Status */
+        .etiqueta-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1.5px solid #0f172a;
+            padding-bottom: 2mm;
+        }
+
+        .logo-wrap img {
+            height: 6mm;
+            width: auto;
+            display: block;
+        }
+
+        .badge-etiqueta {
+            background: #0f172a;
+            color: white;
+            font-size: 8pt;
+            font-weight: 800;
+            padding: 1.5mm 3mm;
+            border-radius: 3px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        /* Corpo da Etiqueta: QR Code à Esquerda e Dados à Direita */
+        .etiqueta-body {
+            display: flex;
+            gap: 4mm;
+            align-items: center;
+            flex: 1;
+            padding: 2mm 0;
+        }
+
+        .qr-code-wrapper {
+            width: 32mm;
+            height: 32mm;
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 1mm;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .qr-code-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .info-wrapper {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 1.5mm;
+        }
+
+        .tag-destaque {
+            font-size: 14pt;
+            font-weight: 900;
+            color: #0f172a;
+            letter-spacing: -0.02em;
+            line-height: 1.1;
+            word-break: break-all;
+        }
+
+        .desc-destaque {
+            font-size: 8.5pt;
+            font-weight: 700;
+            color: #334155;
+            line-height: 1.2;
+            max-height: 9mm;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .empresa-destaque {
+            font-size: 7pt;
+            font-weight: 600;
+            color: #64748b;
+            text-transform: uppercase;
+            line-height: 1.2;
+        }
+
+        .modelo-destaque {
+            font-size: 7.5pt;
+            font-weight: 700;
+            color: #0284c7;
+        }
+
+        /* Rodapé com Instruções de Leitura */
+        .etiqueta-footer {
+            border-top: 1px dashed #94a3b8;
+            padding-top: 1.5mm;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .instrucao-scan {
+            font-size: 6.5pt;
+            font-weight: 700;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 1.5mm;
+        }
+
+        .suporte-tel {
+            font-size: 6.5pt;
+            font-weight: 800;
+            color: #dc2626;
+        }
+
+        /* ── Estilos de Impressão Direta ── */
+        @media print {
+            body {
+                background: white !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            .toolbar, .instrucoes-folha {
+                display: none !important;
+            }
+
+            .etiqueta-container {
+                box-shadow: none !important;
+                border: 1.5pt solid black !important;
+                page-break-inside: avoid;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Toolbar de Controle -->
+    <div class="toolbar">
+        <button class="btn-tool btn-back" onclick="window.history.back()">
+            ← Voltar
+        </button>
+        <button class="btn-tool btn-print" onclick="window.print()">
+            🖨️ Imprimir Etiqueta
+        </button>
+        <button class="btn-tool btn-view" id="btn-open-screen" onclick="abrirTelaCampo()">
+            📱 Abrir Tela do Ativo
+        </button>
+    </div>
+
+    <!-- Etiqueta Padrão Industrial -->
+    <div class="etiqueta-container">
+        <!-- Topo da Etiqueta -->
+        <div class="etiqueta-header">
+            <div class="logo-wrap">
+                <img src="assets/img/logo_ihtech.svg" alt="IHTECH">
+            </div>
+            <div class="badge-etiqueta" id="lbl-badge-tipo">
+                ATIVO COBERTO
+            </div>
+        </div>
+
+        <!-- Corpo: QR Code + Identificação -->
+        <div class="etiqueta-body">
+            <div class="qr-code-wrapper">
+                <img id="img-qr" src="" alt="QR Code">
+            </div>
+            <div class="info-wrapper">
+                <div class="tag-destaque" id="lbl-tag">TAG: ...</div>
+                <div class="desc-destaque" id="lbl-desc">Carregando informações do ativo...</div>
+                <div class="modelo-destaque" id="lbl-modelo">Fabricante - Modelo</div>
+                <div class="empresa-destaque" id="lbl-empresa">Cliente &bull; Unidade</div>
+            </div>
+        </div>
+
+        <!-- Rodapé da Etiqueta -->
+        <div class="etiqueta-footer">
+            <div class="instrucao-scan">
+                <span>📷</span> Aponte a câmera para manuais, esquemas e suporte
+            </div>
+            <div class="suporte-tel">
+                EMERGÊNCIA 24H
+            </div>
+        </div>
+    </div>
+
+    <div class="instrucoes-folha" style="margin-top: 24px; font-size: 12px; color: #64748b; text-align: center; max-width: 400px; line-height: 1.4;">
+        💡 <strong>Dica de Impressão:</strong> Formato configurado para etiquetadoras adesivas (100mm x 60mm) ou folhas adesivas A4.
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const ativoId = urlParams.get('id') || urlParams.get('id_ativo') || urlParams.get('id_estoque') || '18';
+        let urlDestinoFinal = '';
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                // 1. Carregar dados do ativo
+                const resAtivo = await fetch(`/api/public/ativo-qr/${ativoId}`);
+                const data = await resAtivo.json();
+
+                if (!data.sucesso || !data.ativo) {
+                    alert('Ativo não encontrado.');
+                    return;
+                }
+
+                const a = data.ativo;
+                document.getElementById('lbl-tag').textContent = a.tag || `TAG-${a.id}`;
+                document.getElementById('lbl-desc').textContent = a.descricao || 'Ativo Industrial';
+                document.getElementById('lbl-modelo').textContent = `${a.fabricante || ''} ${a.modelo || ''}`;
+                document.getElementById('lbl-empresa').textContent = `${a.empresa || 'Cliente'} • ${a.unidade || ''}`;
+                document.getElementById('lbl-badge-tipo').textContent = `${a.categoria || 'ATIVO'} COBERTO`;
+
+                // 2. Montar URL pública absoluta do ativo
+                const origin = window.location.origin;
+                urlDestinoFinal = `${origin}/ativo-qr.html?id=${a.id || ativoId}`;
+
+                // 3. Gerar QR Code via endpoint do backend
+                const resQr = await fetch(`/api/qrcode?text=${encodeURIComponent(urlDestinoFinal)}`);
+                const qrData = await resQr.json();
+
+                if (qrData.dataUrl) {
+                    document.getElementById('img-qr').src = qrData.dataUrl;
+                }
+            } catch (err) {
+                console.error('Erro ao gerar etiqueta:', err);
+                alert('Erro ao carregar dados do ativo para a etiqueta.');
+            }
+        });
+
+        function abrirTelaCampo() {
+            if (urlDestinoFinal) {
+                window.open(urlDestinoFinal, '_blank');
+            } else {
+                window.open(`ativo-qr.html?id=${ativoId}`, '_blank');
+            }
+        }
+    </script>
+</body>
+</html>
+

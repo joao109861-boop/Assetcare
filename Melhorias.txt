@@ -1,0 +1,60 @@
+
+1 - Estruturar base de dados do ativo em campo x ativo em estoque.
+Deve ter informações dos ativos em estoque
+Ex: Motor 35A, eixo 40mm, furos base 40cm x 40cm
+Deve carregar os dados que interferem na instalação do ativo
+
+O ativo instalado deve apontar o ativo do estoque...
+
+Cada ativo gerará um tag "Similaridade"...
+A1 - Motor modelo 1
+A2 - Motor modelo 2
+.
+.
+B1 - Válvula modelo 1
+b2 - Válvula modelo 2
+
+Ao salvar o equipamento do cliente, gera um QR code para impressão e o mesmo fica na plataforma, o QR code sera colado no equipamento e terá todas informações do equipamento inclusive datasheet.
+O equipamento terá um código IHTECH.
+
+Quando inserir os dados para simulação, ele vai verificar a similaridade e verificar a disposição em estoque.
+
+Isso já será feito na área simulador file:///D:/ANTIGRAVITY-PROJETOS/AssetCare/simulador.html
+Os campos não são obrigatórios mas poderão ser atualizados no momento do onboarding.
+
+
+Nos campos do onboarding, colocar padronizado para não haver divergência na hora de preencher.....ex base 50 x 50 x 50...pra quem for fazer a insteção não colocar 49x49x49 e gerar imcompatibilidade no estoque.
+
+Valvula
+Higienica? sim/nao
+Tipo posicionador - elétrico/mecânico/pneumatico
+
+
+
+
+2 - Para Rodar um contrato, uma solicitação sai do usuário administrador, chega até o usuário dono do contrato (alexandre).
+Na área do alexandre, chegam as solicitações de ordem de contrato.
+
+Se o alexandre aceita, o contrato começa rodar. Ele possui a opção de fazer doanload do contrato.
+Se ele não aceita, o contrato é dado como rejeitado na área do administrador. O adm pode apagar, editar, ou somente reenviar o contrato.
+
+
+Estruturar a parte da geração do contrato
+
+
+
+
+
+
+Nos clientes cadastrados posso colocar um ícone de informações.dentro disso estará tudo. (cliente / unidade)
+
+ajustar a pagina da viabilidade do cliente no usuário Administrados - tentar viabilizar quantos ativos faltam para este cliente ser viável.
+
+contrato cliente
+
+
+vídeo na pagina inicial
+
+qr code, direciona para login e acessa o detalhamento do ativo no seu onboarding
+
+Localização geográfica da base...localização geográfica de cada cliente.

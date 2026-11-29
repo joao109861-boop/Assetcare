@@ -1,0 +1,29 @@
+# Dependências
+node_modules/
+
+# Banco de dados SQLite local (nunca versionar dados reais/senhas)
+database.sqlite
+database.sqlite-shm
+database.sqlite-wal
+*.db
+*.sqlite
+
+# Uploads e backups locais
+DATA/
+backups/
+
+# Variáveis de ambiente e segredos
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Vercel
+.vercel/
+
+# Logs e arquivos de sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+

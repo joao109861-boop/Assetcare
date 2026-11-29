@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'usuarios.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Gestão de Usuários</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        .table-responsive { width: 100%; overflow-x: auto; margin-top: 20px; }
+        .table-users { width: 100%; border-collapse: collapse; background-color: white; border-radius: var(--radius-md); overflow: hidden; box-shadow: var(--shadow-sm); }
+        .table-users th, .table-users td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border-color); }
+        .table-users th { background-color: var(--bg-light); font-weight: 600; color: var(--text-dark); text-transform: uppercase; font-size: 13px; }
+        #loading-message { text-align: center; padding: 40px; color: var(--text-muted); font-size: 16px; }
+        .select-role { padding: 4px 8px; border-radius: 4px; border: 1px solid #ccc; font-family: inherit; font-size: 13px;}
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center; }
+        .modal-content { background-color: white; padding: 25px; border-radius: var(--radius-lg); width: 100%; max-width: 450px; box-shadow: var(--shadow-md); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 20px; }
+        .modal-header h3 { margin: 0; font-size: 20px; color: var(--text-dark); }
+        .close-modal { cursor: pointer; font-size: 24px; font-weight: bold; color: var(--text-muted); border: none; background: none; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 500; font-size: 14px; color: var(--text-dark); }
+        .form-group input, .form-group select { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-md); font-family: inherit; box-sizing: border-box; }
+        .action-btns { display: flex; gap: 6px; }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <script>
+                    (function(){
+                        const uData = sessionStorage.getItem('assetcare_user');
+                        if (uData) {
+                            const u = JSON.parse(uData);
+                            document.currentScript.insertAdjacentHTML('beforebegin', `
+                                <span style="font-size: 14px; font-weight: 600; color: var(--text-dark); margin-right: 16px;">Olá, ${u.nome}</span>
+                                <a href="${u.nivel_acesso === 'Administrador' ? 'dashboard-admin.html' : 'dashboard-cliente.html'}" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white; display:flex; align-items:center; justify-content:center; text-decoration:none; margin-right: 8px;">Painel</a>
+                            `);
+                        }
+                    })();
+                </script>
+                <button class="btn btn-outline btn-sm" id="btn-logout" onclick="sessionStorage.removeItem('assetcare_user'); sessionStorage.removeItem('id_contrato_ativo'); window.location.href='login.html'" style="padding: 6px 16px; font-size:12px; cursor: pointer;">Sair</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <div style="background-color: white; padding: 30px; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 15px;">
+                <h2 style="font-size: 24px; color: var(--text-dark);">Gestão de Acessos (Usuários)</h2>
+                <a href="cadastro-clientes.html" class="btn btn-primary" style="text-decoration: none;">Novo Usuário</a>
+            </div>
+
+            <div id="loading-message">Carregando dados...</div>
+
+            <div class="table-responsive">
+                <table class="table-users" id="tabela-usuarios" style="display: none;">
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>E-mail</th>
+                            <th>Empresa Vínculo</th>
+                            <th>Telefone</th>
+                            <th>Nível de Acesso</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lista-usuarios-body">
+                        <!-- Linhas inseridas via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Modal Editar Usuário -->
+        <div id="modalEditUser" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Editar Usuário</h3>
+                    <button class="close-modal" onclick="fecharModal()">&times;</button>
+                </div>
+                <form id="formEditUser">
+                    <input type="hidden" id="editUserId">
+                    <div class="form-group">
+                        <label>Nome</label>
+                        <input type="text" id="editNome" required>
+                    </div>
+                    <div class="form-group">
+                        <label>E-mail</label>
+                        <input type="email" id="editEmail" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Telefone</label>
+                        <input type="text" id="editTelefone">
+                    </div>
+                    <div class="form-group">
+                        <label>Empresa Vínculo</label>
+                        <select id="editCliente">
+                            <option value="null">IHTECH Matriz</option>
+                            <!-- Povoado por JS -->
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Nível de Acesso</label>
+                        <select id="editNivel">
+                            <option value="Cliente">Cliente</option>
+                            <option value="Administrador">Administrador</option>
+                        </select>
+                    </div>
+                    <div style="margin-top: 25px; text-align: right;">
+                        <button type="button" class="btn btn-outline" onclick="fecharModal()" style="margin-right: 10px;">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- Acesso Rápido para Administrador -->
+        <script>
+            (function(){
+                const uData = sessionStorage.getItem('assetcare_user');
+                if (uData) {
+                    const u = JSON.parse(uData);
+                    if (u.nivel_acesso === 'Administrador') {
+                        document.write(`
+                            <div class="admin-quick-access no-print" style="margin-top: 40px; border-top: 1px dashed var(--border-color); padding-top: 20px;">
+                                <h3 style="font-size: 16px; font-weight: 600; color: var(--text-dark); margin-bottom: 15px;">⚡ Acesso Rápido</h3>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+                                    <a href="estoque-estrategico.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #dcfce7; color: #166534; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Estoque Estratégico</span>
+                                    </a>
+                                    <a href="clientes.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #e0f2fe; color: #0ea5e9; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Gestão de Clientes</span>
+                                    </a>
+                                    <a href="usuarios.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #fef08a; color: #854d0e; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Controle de Acessos</span>
+                                    </a>
+                                </div>
+                            </div>
+                        `);
+                    }
+                }
+            })();
+        </script>
+    </main>
+
+    <script src="assets/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const table = document.getElementById('tabela-usuarios');
+            const tbody = document.getElementById('lista-usuarios-body');
+            const loading = document.getElementById('loading-message');
+            const selectCliente = document.getElementById('editCliente');
+
+            try {
+                // Fetch Clientes para o modal
+                const clRes = await fetch('/api/clientes');
+                const clientesAll = await clRes.json();
+                
+                clientesAll.forEach(c => {
+                    const opt = document.createElement('option');
+                    opt.value = c.id_cliente;
+                    opt.textContent = c.nome_empresa + (c.unidade ? ' - ' + c.unidade : '');
+                    selectCliente.appendChild(opt);
+                });
+
+                // Fetch Usuários
+                const response = await fetch('/api/usuarios');
+                if (!response.ok) throw new Error('Erro');
+                const usuarios = await response.json();
+                
+                window.usuariosList = usuarios; // salva para usar no modal
+
+                loading.style.display = 'none';
+                table.style.display = 'table';
+
+                if (usuarios.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">Nenhum usuário cadastrado.</td></tr>';
+                    return;
+                }
+
+                usuarios.forEach(u => {
+                    const row = document.createElement('tr');
+                    const empresa = u.nome_empresa ? u.nome_empresa : '<strong style="color:var(--primary-color);">IHTECH Matriz</strong>';
+                    
+                    row.innerHTML = `
+                        <td style="font-weight: 500;">${u.nome}</td>
+                        <td>${u.email}</td>
+                        <td>${empresa}</td>
+                        <td>${u.telefone || '-'}</td>
+                        <td style="font-size: 13px;">${u.nivel_acesso}</td>
+                        <td class="action-btns">
+                            <button onclick="abrirModal(${u.id_usuario})" title="Editar Usuário" style="background: #0ea5e9; border: none; border-radius: 50%; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.1s;">
+                                <svg width="15" height="15" fill="white" viewBox="0 0 16 16"><path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168l10-10zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207 11.207 2.5zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293l6.5-6.5zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325z"/></svg>
+                            </button>
+                            <button onclick="removerUsuario(${u.id_usuario})" title="Remover Usuário" style="background: #ef4444; border: none; border-radius: 50%; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.1s; margin-left: 6px;">
+                                <svg width="15" height="15" fill="white" viewBox="0 0 16 16"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/><path fill-rule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/></svg>
+                            </button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+            } catch (error) {
+                loading.textContent = 'Erro ao carregar usuários. Você é um administrador?';
+                loading.style.color = '#ef4444';
+            }
+        });
+
+        window.abrirModal = function(id) {
+            const user = window.usuariosList.find(u => u.id_usuario === id);
+            if(!user) return;
+            document.getElementById('editUserId').value = user.id_usuario;
+            document.getElementById('editNome').value = user.nome;
+            document.getElementById('editEmail').value = user.email;
+            document.getElementById('editTelefone').value = user.telefone || '';
+            document.getElementById('editCliente').value = user.id_cliente || 'null';
+            document.getElementById('editNivel').value = user.nivel_acesso;
+            
+            document.getElementById('modalEditUser').style.display = 'flex';
+        };
+
+        window.fecharModal = function() {
+            document.getElementById('modalEditUser').style.display = 'none';
+        };
+
+        document.getElementById('formEditUser').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('editUserId').value;
+            const data = {
+                nome: document.getElementById('editNome').value,
+                email: document.getElementById('editEmail').value,
+                telefone: document.getElementById('editTelefone').value,
+                id_cliente: document.getElementById('editCliente').value,
+                nivel_acesso: document.getElementById('editNivel').value
+            };
+
+            try {
+                const res = await fetch(`/api/usuarios/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if(res.ok) {
+                    alert('Usuário salvo com sucesso!');
+                    window.location.reload();
+                } else {
+                    alert('Erro ao salvar os dados do usuário.');
+                }
+            } catch(err) {
+                alert('Erro de conexão com o banco.');
+            }
+        });
+
+        window.removerUsuario = async function(id) {
+            if(confirm("Tem certeza que deseja excluir definitivamente este usuário? Essa ação removerá os dados relacionados do banco e não poderá ser desfeita.")) {
+                try {
+                    const res = await fetch(`/api/usuarios/${id}`, { method: 'DELETE' });
+                    if(res.ok) {
+                        alert('Usuário removido com sucesso!');
+                        window.location.reload();
+                    } else {
+                        alert('Erro ao excluir usuário.');
+                    }
+                } catch(e) {
+                    alert('Erro de conexão com o servidor.');
+                }
+            }
+        };
+    </script>
+</body>
+</html>

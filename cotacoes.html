@@ -1,0 +1,1923 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'cotacoes.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Ordens de Cotação (RFQ)</title>
+    <meta name="description" content="Gestão e emissão automática de pedidos de cotação (RFQ) para reposição de estoque estratégico.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        :root {
+            --rfq-blue: #0284c7;
+            --rfq-blue-dark: #0369a1;
+            --rfq-blue-light: #e0f2fe;
+            --status-draft: #64748b;
+            --status-draft-bg: #f1f5f9;
+            --status-sent: #0284c7;
+            --status-sent-bg: #e0f2fe;
+            --status-replied: #8b5cf6;
+            --status-replied-bg: #f5f3ff;
+            --status-approved: #10b981;
+            --status-approved-bg: #dcfce7;
+            --status-cancelled: #ef4444;
+            --status-cancelled-bg: #fee2e2;
+        }
+
+        /* ── Page Header ── */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid var(--border-color);
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .page-header h1 {
+            font-size: 26px;
+            color: var(--primary-color);
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .page-header p {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin: 4px 0 0 0;
+        }
+
+        /* ── Simulation Banner ── */
+        .sim-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+            border: 1px solid #bfdbfe;
+            border-left: 5px solid #2563eb;
+            border-radius: var(--radius-md);
+            padding: 14px 20px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-sm);
+        }
+        .sim-banner-content {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .sim-banner-icon {
+            font-size: 24px;
+            background: white;
+            width: 42px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            box-shadow: 0 2px 4px rgba(37,99,235,0.15);
+            flex-shrink: 0;
+        }
+        .sim-banner-text h4 {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1e40af;
+            margin: 0;
+        }
+        .sim-banner-text p {
+            font-size: 12px;
+            color: #1e3a8a;
+            margin: 2px 0 0 0;
+        }
+
+        /* ── KPI Grid ── */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .kpi-card {
+            background: white;
+            border-radius: var(--radius-md);
+            padding: 18px 20px;
+            box-shadow: var(--shadow-sm);
+            border-left: 4px solid var(--primary-color);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+        .kpi-card.blue { border-left-color: #0284c7; }
+        .kpi-card.yellow { border-left-color: #f59e0b; }
+        .kpi-card.green { border-left-color: #10b981; }
+        .kpi-card.purple { border-left-color: #8b5cf6; }
+        .kpi-label { font-size: 12px; color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+        .kpi-value { font-size: 28px; font-weight: 800; color: var(--text-main); display: block; margin-top: 4px; }
+        .kpi-subtext { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+        /* ── Controls Bar ── */
+        .controls-card {
+            background: white;
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            margin-bottom: 24px;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+        }
+        .search-group {
+            position: relative;
+            flex: 1;
+            min-width: 240px;
+            max-width: 380px;
+        }
+        .search-input {
+            width: 100%;
+            padding: 8px 14px 8px 36px;
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            font-size: 13px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .search-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(0,40,85,0.08);
+        }
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .filter-pills {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .filter-pill {
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            padding: 5px 12px;
+            border-radius: 50px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .filter-pill:hover {
+            background: #e2e8f0;
+            color: var(--text-main);
+        }
+        .filter-pill.active {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+            color: white;
+        }
+
+        /* ── RFQ Table / List ── */
+        .rfq-container {
+            background: white;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+        .rfq-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+            text-align: left;
+        }
+        .rfq-table th {
+            background: #f8fafc;
+            color: var(--text-muted);
+            font-weight: 700;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            padding: 14px 18px;
+            border-bottom: 2px solid var(--border-color);
+        }
+        .rfq-table td {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border-color);
+            vertical-align: middle;
+        }
+        .rfq-table tr:hover td {
+            background: #fafbfc;
+        }
+
+        .badge-rfq {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 50px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .badge-RASCUNHO {
+            background: var(--status-draft-bg);
+            color: var(--status-draft);
+            border: 1px solid #cbd5e1;
+        }
+        .badge-ENVIADO {
+            background: var(--status-sent-bg);
+            color: var(--status-sent);
+            border: 1px solid #bae6fd;
+        }
+        .badge-RESPONDIDO {
+            background: var(--status-replied-bg);
+            color: var(--status-replied);
+            border: 1px solid #ddd6fe;
+        }
+        .badge-APROVADO {
+            background: var(--status-approved-bg);
+            color: var(--status-approved);
+            border: 1px solid #a7f3d0;
+        }
+        .badge-CANCELADO {
+            background: var(--status-cancelled-bg);
+            color: var(--status-cancelled);
+            border: 1px solid #fecaca;
+        }
+
+        .code-pill {
+            font-family: monospace;
+            font-size: 12px;
+            font-weight: 700;
+            background: #f1f5f9;
+            color: var(--primary-color);
+            padding: 3px 8px;
+            border-radius: 4px;
+            border: 1px solid #cbd5e1;
+            white-space: nowrap;
+        }
+
+        /* Item Estratégico Link Card na Tabela */
+        .item-cell-card {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            text-decoration: none;
+            color: inherit;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            max-width: 420px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+        }
+        .item-cell-card:hover {
+            background: #f0f7ff;
+            border-color: #93c5fd;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+        }
+        .item-header-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .item-code-badge {
+            font-family: monospace;
+            font-size: 11px;
+            font-weight: 700;
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 2px 7px;
+            border-radius: 4px;
+            border: 1px solid #bae6fd;
+            letter-spacing: 0.02em;
+        }
+        .item-tipo-tag {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .item-title-desc {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: color 0.15s ease;
+        }
+        .item-cell-card:hover .item-title-desc {
+            color: #2563eb;
+        }
+        .item-sub-specs {
+            font-size: 11px;
+            color: var(--text-muted);
+            line-height: 1.35;
+        }
+        .item-nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            color: #2563eb;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: auto;
+            transition: all 0.15s ease;
+        }
+        .item-cell-card:hover .item-nav-pill {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #2563eb;
+        }
+        .badge-estoque-status {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }
+        .badge-estoque-zero {
+            background: #fee2e2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+        }
+        .badge-estoque-ok {
+            background: #dcfce7;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+        }
+
+        .btn-action-sm {
+            padding: 5px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 6px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+            text-decoration: none;
+        }
+        .btn-action-primary {
+            background: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+        .btn-action-primary:hover {
+            background: var(--primary-hover);
+        }
+        .btn-action-outline {
+            background: white;
+            color: var(--text-main);
+            border-color: var(--border-color);
+        }
+        .btn-action-outline:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+        .btn-action-danger {
+            background: white;
+            color: #ef4444;
+            border-color: #fecaca;
+        }
+        .btn-action-danger:hover {
+            background: #fee2e2;
+        }
+
+        /* ── Modals ── */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(2px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal-box {
+            background: white;
+            border-radius: var(--radius-lg);
+            width: min(840px, 95vw);
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            animation: modalFadeIn 0.2s ease-out;
+        }
+        @keyframes modalFadeIn {
+            from { transform: scale(0.96) translateY(10px); opacity: 0; }
+            to { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .modal-header {
+            padding: 18px 24px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            background: white;
+            z-index: 2;
+        }
+        .modal-header h3 {
+            font-size: 18px;
+            color: var(--primary-color);
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 22px;
+            cursor: pointer;
+            color: var(--text-muted);
+            line-height: 1;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        .modal-close:hover {
+            background: #f1f5f9;
+            color: var(--text-main);
+        }
+        .modal-body {
+            padding: 24px;
+            flex: 1;
+        }
+        .modal-footer {
+            padding: 16px 24px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            position: sticky;
+            bottom: 0;
+            background: white;
+            z-index: 2;
+        }
+
+        /* ── Tabs inside modal ── */
+        .modal-tabs {
+            display: flex;
+            gap: 8px;
+            border-bottom: 2px solid #f1f5f9;
+            margin-bottom: 20px;
+        }
+        .modal-tab-btn {
+            background: none;
+            border: none;
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            font-family: inherit;
+        }
+        .modal-tab-btn.active {
+            color: var(--primary-color);
+            border-bottom-color: var(--primary-color);
+        }
+
+        .tab-pane {
+            display: none;
+        }
+        .tab-pane.active {
+            display: block;
+        }
+
+        .preview-box {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 18px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 12px;
+            color: #334155;
+            white-space: pre-wrap;
+            line-height: 1.6;
+            max-height: 380px;
+            overflow-y: auto;
+        }
+
+        /* Form elements */
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 6px;
+        }
+        .form-control {
+            width: 100%;
+            padding: 9px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-control:focus {
+            border-color: var(--primary-color);
+        }
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .fornecedor-check-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            margin-bottom: 8px;
+            background: #f8fafc;
+            transition: background 0.15s;
+        }
+        .fornecedor-check-item:hover {
+            background: #f1f5f9;
+        }
+
+        /* Toast notification */
+        #toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .toast {
+            background: #1e293b;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: slideInToast 0.25s ease-out;
+        }
+        .toast.success { background: #065f46; border-left: 4px solid #34d399; }
+        .toast.error { background: #991b1b; border-left: 4px solid #f87171; }
+        .toast.info { background: #1e3a8a; border-left: 4px solid #60a5fa; }
+        @keyframes slideInToast {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Server offline warning banner -->
+    <div id="server-offline-banner" style="display:none; background:#ef4444; color:white; padding:12px 20px; text-align:center; font-weight:600; font-size:13px; position:sticky; top:0; z-index:99999;">
+        ⚠️ O servidor local AssetCare (http://localhost:3000) está offline. Inicie o servidor para carregar as cotações.
+        <button onclick="carregarDadosIniciais()" style="margin-left:14px; padding:4px 12px; background:white; color:#ef4444; border:none; border-radius:4px; cursor:pointer; font-weight:700;">🔄 Tentar Novamente</button>
+    </div>
+
+    <!-- Navigation Bar -->
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration:none;display:flex;align-items:center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height:38px;width:auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <script>
+                    (function(){
+                        const uData = sessionStorage.getItem('assetcare_user');
+                        if (uData) {
+                            const u = JSON.parse(uData);
+                            document.currentScript.insertAdjacentHTML('beforebegin', `
+                                <span style="font-size:14px;font-weight:600;color:var(--text-dark);margin-right:16px;">Olá, ${u.nome}</span>
+                                <a href="dashboard-admin.html" class="nav-link btn-primary" style="padding:6px 16px;border-radius:50px;color:white;display:flex;align-items:center;justify-content:center;text-decoration:none;margin-right:8px;">Painel</a>
+                                <a href="estoque-estrategico.html" class="nav-link" style="padding:6px 16px;border-radius:50px;color:var(--primary-color);border:1px solid var(--primary-color);display:flex;align-items:center;justify-content:center;text-decoration:none;margin-right:8px;font-size:13px;font-weight:600;">Estoque Estratégico</a>
+                            `);
+                        }
+                    })();
+                </script>
+                <button class="btn btn-outline btn-sm" id="btn-logout" style="padding:6px 16px;font-size:12px;cursor:pointer;">Sair</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content" style="margin-top:30px; padding-bottom:60px;">
+
+        <!-- Page Header -->
+        <div class="page-header">
+            <div>
+                <h1>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--rfq-blue);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    Ordens de Cotação (RFQ)
+                </h1>
+                <p>Reposição estratégica com disparo automatizado de RFQs em inglês para fornecedores homologados.</p>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <button id="btn-detectar-criticos" class="btn btn-primary" style="display:flex;align-items:center;gap:8px;background:#0284c7;border-color:#0284c7;" onclick="detectarItensCriticos()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                    Detectar Itens Críticos
+                </button>
+                <button class="btn btn-outline" style="display:flex;align-items:center;gap:8px;" onclick="abrirModalNovaCotacao()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                    Nova Cotação Manual
+                </button>
+                <button class="btn btn-outline" style="display:flex;align-items:center;gap:8px;" onclick="abrirModalConfiguracoes()" title="Configurações de SMTP e Modo Simulado">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    Configurações
+                </button>
+                <button class="btn btn-outline" style="display:flex;align-items:center;gap:8px;color:#dc2626;border-color:#fca5a5;" onclick="limparCotacoesCanceladas()" title="Apagar da tela todas as ordens de cotação canceladas">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    Limpar Cancelados
+                </button>
+            </div>
+        </div>
+
+        <!-- Simulation Banner -->
+        <div class="sim-banner" id="banner-simulado" style="display:none;">
+            <div class="sim-banner-content">
+                <div class="sim-banner-icon">🧪</div>
+                <div class="sim-banner-text">
+                    <h4>Modo Simulado Ativo (Dry-Run Seguro)</h4>
+                    <p>Cotações aprovadas são geradas em HTML na pasta <code>AssetCare/DATA/cotacoes/</code> com registro em banco de dados, sem envio real para e-mails externos. Alterne para envio real via SMTP em <strong>Configurações</strong>.</p>
+                </div>
+            </div>
+            <button class="btn btn-outline btn-sm" style="background:white;color:#1e40af;border-color:#93c5fd;font-size:12px;white-space:nowrap;" onclick="abrirModalConfiguracoes()">⚙️ Ajustar Envio</button>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+            <div class="kpi-card blue">
+                <span class="kpi-label">Total de Cotações</span>
+                <strong class="kpi-value" id="kpi-total">0</strong>
+                <span class="kpi-subtext">Todas as ordens registradas</span>
+            </div>
+            <div class="kpi-card yellow">
+                <span class="kpi-label">Rascunhos Pendentes</span>
+                <strong class="kpi-value" id="kpi-rascunhos">0</strong>
+                <span class="kpi-subtext">Aguardando revisão humana</span>
+            </div>
+            <div class="kpi-card purple">
+                <span class="kpi-label">Em Andamento (Enviadas)</span>
+                <strong class="kpi-value" id="kpi-enviadas">0</strong>
+                <span class="kpi-subtext">Aguardando cotação de fornecedores</span>
+            </div>
+            <div class="kpi-card green">
+                <span class="kpi-label">Aprovadas / Concluídas</span>
+                <strong class="kpi-value" id="kpi-aprovadas">0</strong>
+                <span class="kpi-subtext">Cotações finalizadas</span>
+            </div>
+        </div>
+
+        <!-- Controls Bar (Search & Filter) -->
+        <div class="controls-card">
+            <div class="search-group">
+                <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="text" id="filtro-busca" class="search-input" placeholder="Buscar por código RFQ, código do ativo ou tipo..." oninput="filtrarCotacoes()">
+            </div>
+            <div class="filter-pills">
+                <button class="filter-pill active" data-status="TODOS" onclick="selecionarFiltro(this, 'TODOS')">Todos</button>
+                <button class="filter-pill" data-status="RASCUNHO" onclick="selecionarFiltro(this, 'RASCUNHO')">Rascunhos</button>
+                <button class="filter-pill" data-status="ENVIADO" onclick="selecionarFiltro(this, 'ENVIADO')">Enviados</button>
+                <button class="filter-pill" data-status="RESPONDIDO" onclick="selecionarFiltro(this, 'RESPONDIDO')">Respondidos</button>
+                <button class="filter-pill" data-status="APROVADO" onclick="selecionarFiltro(this, 'APROVADO')">Aprovados</button>
+                <button class="filter-pill" data-status="CANCELADO" onclick="selecionarFiltro(this, 'CANCELADO')">Cancelados</button>
+            </div>
+        </div>
+
+        <!-- RFQ Table -->
+        <div class="rfq-container">
+            <table class="rfq-table">
+                <thead>
+                    <tr>
+                        <th>Código RFQ</th>
+                        <th>Item Estratégico</th>
+                        <th>Qtd. Solicitada</th>
+                        <th>Fornecedores</th>
+                        <th>Data Criação</th>
+                        <th>Prazo Resposta</th>
+                        <th>Status</th>
+                        <th style="text-align:right;">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="rfq-table-body">
+                    <tr>
+                        <td colspan="8" style="text-align:center; padding:40px; color:var(--text-muted);">
+                            Carregando ordens de cotação...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </main>
+
+    <!-- ─── Modal 1: Revisão e Aprovação de Cotação (RFQ) ─── -->
+    <div id="modal-revisao" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>
+                    <span id="modal-rev-titulo">Revisar Ordem de Cotação</span>
+                </h3>
+                <button class="modal-close" onclick="fecharModal('modal-revisao')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="rev-id-cotacao">
+
+                <div class="modal-tabs">
+                    <button class="modal-tab-btn active" onclick="alternarAbaRevisao('dados')">1. Dados e Fornecedores</button>
+                    <button class="modal-tab-btn" onclick="alternarAbaRevisao('preview')">2. Visualizar E-mail em Inglês</button>
+                </div>
+
+                <!-- Aba 1: Dados e Fornecedores -->
+                <div id="tab-rev-dados" class="tab-pane active">
+                    <div style="background:#f8fafc; border:1px solid var(--border-color); border-radius:8px; padding:16px; margin-bottom:20px;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                            <div>
+                                <span class="code-pill" id="rev-codigo-rfq">RFQ-2026-XXXX</span>
+                                <h4 style="margin:8px 0 4px 0; font-size:16px; color:var(--text-main);" id="rev-item-nome">-</h4>
+                                <p style="margin:0; font-size:12px; color:var(--text-muted);" id="rev-item-tipo">-</p>
+                            </div>
+                            <div style="text-align:right;">
+                                <label style="font-size:11px; font-weight:700; color:var(--text-muted); display:block; margin-bottom:4px;">QUANTIDADE A COTAR</label>
+                                <input type="number" id="rev-quantidade" min="1" class="form-control" style="width:100px; font-weight:700; font-size:16px; text-align:center;" value="1">
+                            </div>
+                        </div>
+
+                        <div style="margin-top:14px; padding-top:12px; border-top:1px dashed #cbd5e1; font-size:12px;" id="rev-specs-summary">
+                            <!-- Injetado dinamicamente -->
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label style="display:flex; justify-content:space-between; align-items:center;">
+                            <span>Fornecedores Selecionados para Receber a RFQ:</span>
+                            <span id="rev-qtd-fornecedores-badge" style="font-size:11px; color:var(--text-muted); font-weight: normal;">0 selecionados</span>
+                        </label>
+                        <div id="rev-lista-fornecedores" style="max-height: 220px; overflow-y:auto; border:1px solid var(--border-color); border-radius:6px; padding:10px; background:#fff;">
+                            <!-- Injetado dinamicamente -->
+                        </div>
+                        <p style="font-size:11px; color:var(--text-muted); margin-top:6px;">
+                            💡 Dica: Apenas fornecedores com endereço de e-mail válido receberão a RFQ.
+                        </p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="rev-observacoes">Observações Internas (Opcional):</label>
+                        <textarea id="rev-observacoes" class="form-control" rows="2" placeholder="Observações de compras ou requisitos adicionais..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Aba 2: Preview do E-mail em Inglês -->
+                <div id="tab-rev-preview" class="tab-pane">
+                    <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:12px; color:var(--text-muted);">
+                            Assunto padrão: <strong id="preview-assunto">[AssetCare RFQ-2026-XXXX] Request for Quotation</strong>
+                        </span>
+                        <span class="badge-rfq badge-ENVIADO" id="preview-envio-tipo">Envio Simulado</span>
+                    </div>
+                    <div class="preview-box" id="preview-email-corpo">
+                        Gerando minuta do e-mail...
+                    </div>
+                </div>
+
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
+                <button type="button" class="btn btn-outline btn-sm" style="color:#ef4444; border-color:#fca5a5; display:inline-flex; align-items:center; gap:6px;" onclick="apagarCotacaoRevisaoAtual()" title="Apagar este rascunho de cotação e seus e-mails">
+                    🗑️ Apagar Cotação
+                </button>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="fecharModal('modal-revisao')">Fechar</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="salvarRascunho()" id="btn-salvar-rascunho">Salvar Rascunho</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-aprovar-disparar" onclick="confirmarAprovacaoEDisparo()" style="background:#0284c7; border-color:#0284c7; display:flex; align-items:center; gap:6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                        Aprovar e Disparar Cotação
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Modal 2: Detalhes e Mensagens Enviadas ─── -->
+    <div id="modal-detalhes" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>
+                    <span>Detalhes da Cotação & E-mails Disparados</span>
+                </h3>
+                <button class="modal-close" onclick="fecharModal('modal-detalhes')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="detalhes-cabecalho" style="margin-bottom:20px; padding:14px; background:#f8fafc; border-radius:8px; border:1px solid var(--border-color);">
+                    <!-- Preenchido via JS -->
+                </div>
+
+                <h4 style="font-size:14px; margin-bottom:12px; color:var(--text-main);">Mensagens & Status por Fornecedor:</h4>
+                <div id="detalhes-mensagens-lista">
+                    <!-- Lista de mensagens -->
+                </div>
+            </div>
+            <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-modal-detalhes-apagar-todos" style="color:#ef4444; border-color:#fca5a5; display:inline-flex; align-items:center; gap:6px;" onclick="apagarCotacaoAtualDetalhes()" title="Apagar esta ordem e todos os seus e-mails">
+                    🗑️ Apagar Ordem / Todos os E-mails
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="fecharModal('modal-detalhes')">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Modal 3: Configurações de SMTP e Modo Simulado ─── -->
+    <div id="modal-configuracoes" class="modal-overlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <h3>
+                    <span>⚙️ Configurações de Cotações & SMTP</span>
+                </h3>
+                <button class="modal-close" onclick="fecharModal('modal-configuracoes')">&times;</button>
+            </div>
+            <div class="modal-body">
+                
+                <!-- Toggle Modo Simulado -->
+                <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:16px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <strong style="color:#166534; font-size:14px; display:block;">Modo Simulado (Dry-Run Seguro)</strong>
+                        <p style="margin:4px 0 0 0; font-size:12px; color:#14532d;">
+                            Quando ativado, os e-mails de RFQ não são disparados a destinatários externos reais, sendo gravados como HTML na pasta de arquivos para auditoria e teste seguro.
+                        </p>
+                    </div>
+                    <label style="position:relative; display:inline-block; width:52px; height:28px; flex-shrink:0;">
+                        <input type="checkbox" id="cfg-modo-simulado" style="opacity:0; width:0; height:0;">
+                        <span id="slider-modo-simulado" style="position:absolute; cursor:pointer; inset:0; background-color:#cbd5e1; border-radius:34px; transition:.3s;"></span>
+                    </label>
+                </div>
+
+                <h4 style="font-size:14px; margin-bottom:12px; color:var(--text-main); border-bottom:1px solid #e2e8f0; padding-bottom:6px;">Servidor SMTP de Envio:</h4>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="cfg-smtp-host">Host SMTP:</label>
+                        <input type="text" id="cfg-smtp-host" class="form-control" placeholder="ex: smtp.gmail.com ou smtp.office365.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="cfg-smtp-port">Porta SMTP:</label>
+                        <input type="number" id="cfg-smtp-port" class="form-control" placeholder="ex: 587 ou 465">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="cfg-smtp-user">Usuário / E-mail Remetente:</label>
+                        <input type="email" id="cfg-smtp-user" class="form-control" placeholder="compras@suaempresa.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="cfg-smtp-pass">Senha / App Password:</label>
+                        <div style="position:relative;">
+                            <input type="password" id="cfg-smtp-pass" class="form-control" placeholder="Cole aqui a Senha de App (16 caracteres)" style="padding-right:36px;">
+                            <button type="button" onclick="const p = document.getElementById('cfg-smtp-pass'); p.type = p.type === 'password' ? 'text' : 'password'; this.textContent = p.type === 'password' ? '👁️' : '🙈';" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:none; border:none; cursor:pointer; font-size:14px; padding:2px; line-height:1;" title="Mostrar / Ocultar Senha">👁️</button>
+                        </div>
+                        <small style="font-size:11px; color:#64748b; display:block; margin-top:4px;">
+                            🔑 Para Gmail, use uma <strong>Senha de App</strong> de 16 letras gerada na Conta Google (Segurança &gt; Senhas de app).
+                        </small>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="cfg-smtp-secure">Segurança (SSL/TLS):</label>
+                        <select id="cfg-smtp-secure" class="form-control">
+                            <option value="0">STARTTLS (Porta 587 - Padrão)</option>
+                            <option value="1">SSL/TLS (Porta 465)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="cfg-email-remetente">Nome Exibido do Remetente:</label>
+                        <input type="text" id="cfg-email-remetente" class="form-control" placeholder="AssetCare Procurement Team">
+                    </div>
+                </div>
+
+                <div style="background:#f8fafc; border:1px solid var(--border-color); border-radius:6px; padding:12px; margin-bottom:16px; display:flex; align-items:center; gap:10px;">
+                    <input type="email" id="cfg-teste-email" class="form-control" style="flex:1;" placeholder="Digite um e-mail para testar conexão SMTP...">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="testarSMTP()" style="white-space:nowrap;">🧪 Testar SMTP</button>
+                </div>
+
+                <h4 style="font-size:14px; margin-bottom:12px; color:var(--text-main); border-bottom:1px solid #e2e8f0; padding-bottom:6px;">Dados de Entrega & Assinatura (em Inglês):</h4>
+
+                <div class="form-group">
+                    <label for="cfg-endereco-entrega">Endereço de Entrega Padrão (Delivery Address):</label>
+                    <textarea id="cfg-endereco-entrega" class="form-control" rows="2" placeholder="Central Logistics Warehouse, Av. Industrial 1000..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="cfg-assinatura-email">Assinatura de E-mail (Email Signature):</label>
+                    <textarea id="cfg-assinatura-email" class="form-control" rows="2" placeholder="AssetCare Automated Procurement System..."></textarea>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline btn-sm" onclick="fecharModal('modal-configuracoes')">Fechar</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="salvarConfiguracoes()">Salvar Configurações</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Modal 4: Nova Cotação Manual ─── -->
+    <div id="modal-nova-cotacao" class="modal-overlay">
+        <div class="modal-box" style="max-width:540px;">
+            <div class="modal-header">
+                <h3>
+                    <span>+ Nova Cotação Manual</span>
+                </h3>
+                <button class="modal-close" onclick="fecharModal('modal-nova-cotacao')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="nova-item-select">Selecione o Item do Estoque Estratégico:</label>
+                    <select id="nova-item-select" class="form-control" onchange="aoSelecionarItemNovaCotacao()">
+                        <option value="">Carregando itens de estoque...</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="nova-quantidade">Quantidade Solicitada:</label>
+                    <input type="number" id="nova-quantidade" min="1" class="form-control" value="1">
+                </div>
+
+                <div class="form-group">
+                    <label for="nova-motivo">Motivo / Requisito:</label>
+                    <select id="nova-motivo" class="form-control">
+                        <option value="REPOSICAO_ESTOQUE">Reposição de Estoque Estratégico</option>
+                        <option value="ESTOQUE_ZERADO">Estoque Zerado / Emergencial</option>
+                        <option value="COBERTURA_EXCEDIDA">Limite de Cobertura de Contratos Excedido</option>
+                        <option value="OUTRO">Outro / Sob Demanda</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="nova-observacoes">Observações Adicionais:</label>
+                    <textarea id="nova-observacoes" class="form-control" rows="2" placeholder="Observações de compras..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline btn-sm" onclick="fecharModal('modal-nova-cotacao')">Cancelar</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="criarCotacaoManual()">Criar Rascunho</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast notification container -->
+    <div id="toast-container"></div>
+
+    <script>
+        // ─── Estado Global ───
+        let todasCotacoes = [];
+        let filtroStatusAtual = 'TODOS';
+        let configuracoesAtuais = {};
+        let itensEstoqueDisponiveis = [];
+        let cotacaoEmEdicao = null;
+
+        // ─── Inicialização ───
+        document.addEventListener('DOMContentLoaded', () => {
+            configurarSliderModoSimulado();
+            carregarDadosIniciais();
+        });
+
+        function configurarSliderModoSimulado() {
+            const chk = document.getElementById('cfg-modo-simulado');
+            const slider = document.getElementById('slider-modo-simulado');
+            chk.addEventListener('change', () => {
+                if (chk.checked) {
+                    slider.style.backgroundColor = '#10b981';
+                    slider.innerHTML = '<span style="position:absolute;left:28px;top:4px;width:20px;height:20px;border-radius:50%;background:white;transition:.3s;"></span>';
+                } else {
+                    slider.style.backgroundColor = '#cbd5e1';
+                    slider.innerHTML = '<span style="position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:50%;background:white;transition:.3s;"></span>';
+                }
+            });
+            // Inicializa estado visual
+            slider.innerHTML = '<span style="position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:50%;background:white;transition:.3s;"></span>';
+        }
+
+        async function carregarDadosIniciais() {
+            try {
+                await Promise.all([
+                    carregarConfiguracoes(),
+                    carregarCotacoes(),
+                    carregarItensEstoque()
+                ]);
+                document.getElementById('server-offline-banner').style.display = 'none';
+            } catch (err) {
+                console.error('Erro ao conectar ao servidor:', err);
+                document.getElementById('server-offline-banner').style.display = 'block';
+            }
+        }
+
+        // ─── Toast Notifications ───
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
+            toast.innerHTML = `<span>${icon}</span> <span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // ─── Modal Helpers ───
+        function abrirModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('active');
+        }
+        function fecharModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('active');
+        }
+
+        // ─── Configurações ───
+        async function carregarConfiguracoes() {
+            const res = await fetch('/api/configuracoes');
+            if (!res.ok) throw new Error('Falha ao buscar configurações');
+            configuracoesAtuais = await res.json();
+
+            const isSim = (configuracoesAtuais.modo_simulado === '1' || configuracoesAtuais.modo_simulado === 1);
+            document.getElementById('banner-simulado').style.display = isSim ? 'flex' : 'none';
+
+            // Preenche form modal
+            const chk = document.getElementById('cfg-modo-simulado');
+            chk.checked = isSim;
+            chk.dispatchEvent(new Event('change'));
+
+            document.getElementById('cfg-smtp-host').value = configuracoesAtuais.smtp_host || '';
+            document.getElementById('cfg-smtp-port').value = configuracoesAtuais.smtp_port || '587';
+            document.getElementById('cfg-smtp-user').value = configuracoesAtuais.smtp_user || '';
+            document.getElementById('cfg-smtp-pass').value = configuracoesAtuais.smtp_pass || '';
+            document.getElementById('cfg-smtp-secure').value = configuracoesAtuais.smtp_secure || '0';
+            document.getElementById('cfg-email-remetente').value = configuracoesAtuais.email_remetente || '';
+            document.getElementById('cfg-endereco-entrega').value = configuracoesAtuais.endereco_entrega_padrao || '';
+            document.getElementById('cfg-assinatura-email').value = configuracoesAtuais.assinatura_email_padrao || '';
+        }
+
+        function abrirModalConfiguracoes() {
+            abrirModal('modal-configuracoes');
+        }
+
+        async function salvarConfiguracoes() {
+            const payload = {
+                modo_simulado: document.getElementById('cfg-modo-simulado').checked ? '1' : '0',
+                smtp_host: document.getElementById('cfg-smtp-host').value.trim(),
+                smtp_port: document.getElementById('cfg-smtp-port').value.trim(),
+                smtp_user: document.getElementById('cfg-smtp-user').value.trim(),
+                smtp_pass: document.getElementById('cfg-smtp-pass').value.trim(),
+                smtp_secure: document.getElementById('cfg-smtp-secure').value,
+                email_remetente: document.getElementById('cfg-email-remetente').value.trim(),
+                endereco_entrega_padrao: document.getElementById('cfg-endereco-entrega').value.trim(),
+                assinatura_email_padrao: document.getElementById('cfg-assinatura-email').value.trim()
+            };
+
+            try {
+                const res = await fetch('/api/configuracoes', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ configs: payload, ...payload })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao salvar configurações');
+                showToast('Configurações salvas com sucesso!', 'success');
+                fecharModal('modal-configuracoes');
+                await carregarConfiguracoes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function testarSMTP() {
+            const pass = document.getElementById('cfg-smtp-pass').value.trim();
+            const host = document.getElementById('cfg-smtp-host').value.trim();
+            const user = document.getElementById('cfg-smtp-user').value.trim();
+            const destinatario = document.getElementById('cfg-teste-email').value.trim();
+
+            if (!host || !user) {
+                showToast('Preencha o Host SMTP e o Usuário / E-mail Remetente.', 'error');
+                return;
+            }
+            if (!pass && (!configuracoesAtuais || !configuracoesAtuais.smtp_pass)) {
+                showToast('A Senha / App Password precisa ser preenchida para testar o envio.', 'error');
+                document.getElementById('cfg-smtp-pass').focus();
+                return;
+            }
+            if (!destinatario) {
+                showToast('Informe um e-mail de destino no campo abaixo para receber o teste.', 'error');
+                document.getElementById('cfg-teste-email').focus();
+                return;
+            }
+            try {
+                showToast('Testando conexão SMTP...', 'info');
+                const res = await fetch('/api/configuracoes/testar-smtp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        destinatario_teste: destinatario,
+                        destino: destinatario,
+                        host: host,
+                        port: document.getElementById('cfg-smtp-port').value.trim(),
+                        user: user,
+                        pass: pass || (configuracoesAtuais ? configuracoesAtuais.smtp_pass : ''),
+                        secure: document.getElementById('cfg-smtp-secure').value,
+                        remetente: document.getElementById('cfg-email-remetente').value.trim()
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Falha no teste SMTP');
+                showToast(data.message, 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        // ─── Cotações ───
+        async function carregarCotacoes() {
+            const res = await fetch('/api/cotacoes');
+            if (!res.ok) throw new Error('Erro ao buscar cotações');
+            todasCotacoes = await res.json();
+            atualizarKPIs();
+            renderizarTabela();
+        }
+
+        function atualizarKPIs() {
+            const total = todasCotacoes.length;
+            const rascunhos = todasCotacoes.filter(c => c.status === 'RASCUNHO').length;
+            const enviadas = todasCotacoes.filter(c => c.status === 'ENVIADO' || c.status === 'RESPONDIDO').length;
+            const aprovadas = todasCotacoes.filter(c => c.status === 'APROVADO').length;
+
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-rascunhos').textContent = rascunhos;
+            document.getElementById('kpi-enviadas').textContent = enviadas;
+            document.getElementById('kpi-aprovadas').textContent = aprovadas;
+        }
+
+        function selecionarFiltro(btn, status) {
+            document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            filtroStatusAtual = status;
+            renderizarTabela();
+        }
+
+        function filtrarCotacoes() {
+            renderizarTabela();
+        }
+
+        // ─── Formatador Rico do Item Estratégico ───
+        function formatarItemEstoque(c) {
+            const idEstoque = c.id_estoque;
+            const codigo = c.codigo_estoque || c.codigo_item || `EST-${idEstoque || '?'}`;
+            const tipo = c.tipo_ativo || c.item_tipo || 'Item Sobressalente';
+            const fab = c.fabricante || c.item_fabricante || '';
+            const modelo = c.modelo || c.item_modelo || '';
+            const orderNum = c.order_number || '';
+            const resumo = c.resumo || '';
+            const pot = c.potencia_nominal ? `${c.potencia_nominal} ${c.potencia_unidade || 'kW'}` : '';
+            const awg = c.bitola_fio_awg ? `Bitola AWG ${c.bitola_fio_awg}` : '';
+            const estoqueAtual = c.estoque_atual ?? c.item_quantidade ?? 0;
+
+            // Ícone por categoria
+            let icone = '📦';
+            const tipoUpper = tipo.toUpperCase();
+            if (tipoUpper.includes('MOTOR')) icone = '⚙️';
+            else if (tipoUpper.includes('INVERSOR')) icone = '⚡';
+            else if (tipoUpper.includes('ROLAMENTO')) icone = '🔄';
+            else if (tipoUpper.includes('FIO')) icone = '🧶';
+            else if (tipoUpper.includes('PLC')) icone = '💻';
+            else if (tipoUpper.includes('CARTÃO') || tipoUpper.includes('CARTAO') || tipoUpper.includes('INTERFACE')) icone = '🔌';
+
+            // Identificação principal e especificações
+            let tituloPrincipal = '';
+            let detalhesTecnicos = '';
+
+            if (tipoUpper.includes('ROLAMENTO')) {
+                tituloPrincipal = `${modelo || 'Rolamento'} ${fab ? '(' + fab + ')' : ''}`.trim();
+                detalhesTecnicos = `Rolamento Estratégico ${fab ? '· Fabricante: ' + fab : ''}`;
+            } else if (tipoUpper.includes('FIO')) {
+                tituloPrincipal = awg || modelo || 'Fio de Rebobinamento';
+                detalhesTecnicos = `Fio para rebobinamento de motores elétricos`;
+            } else if (tipoUpper.includes('MOTOR')) {
+                tituloPrincipal = `${fab} ${modelo || 'Motor'}`.trim();
+                const partes = [tipo, pot, c.velocidade_nominal ? `${c.velocidade_nominal} rpm` : '', c.carcaca ? `Carcaça ${c.carcaca}` : ''].filter(Boolean);
+                detalhesTecnicos = partes.join(' · ');
+            } else if (tipoUpper.includes('INVERSOR')) {
+                tituloPrincipal = `${fab} ${modelo || 'Inversor'}`.trim();
+                const partes = [tipo, pot, c.tensao].filter(Boolean);
+                detalhesTecnicos = partes.join(' · ');
+            } else if (tipoUpper.includes('PLC') || tipoUpper.includes('CARTÃO') || tipoUpper.includes('CARTAO') || tipoUpper.includes('INTERFACE')) {
+                tituloPrincipal = `${fab} ${modelo || orderNum || tipo}`.trim();
+                const partes = [resumo, orderNum ? `Part Number: ${orderNum}` : '', tipo].filter(Boolean);
+                detalhesTecnicos = partes.join(' · ');
+            } else {
+                tituloPrincipal = `${fab} ${modelo || tipo}`.trim();
+                detalhesTecnicos = tipo;
+            }
+
+            const badgeEstoque = estoqueAtual > 0 
+                ? `<span class="badge-estoque-status badge-estoque-ok">${estoqueAtual} und em estoque</span>`
+                : `<span class="badge-estoque-status badge-estoque-zero">Sem Estoque</span>`;
+
+            const linkUrl = `estoque-estrategico.html?id=${idEstoque}&codigo=${encodeURIComponent(codigo)}`;
+
+            return `
+                <a href="${linkUrl}" target="_blank" class="item-cell-card" title="Toque para visualizar e gerenciar este item no Estoque Estratégico (abre em nova aba)">
+                    <div class="item-header-row">
+                        <span class="item-code-badge">${codigo}</span>
+                        <span class="item-tipo-tag">${icone} ${tipo}</span>
+                        ${badgeEstoque}
+                        <span class="item-nav-pill">Ver no Estoque ↗</span>
+                    </div>
+                    <div class="item-title-desc">
+                        ${tituloPrincipal || 'Item sem identificação'}
+                    </div>
+                    <div class="item-sub-specs">
+                        ${detalhesTecnicos}
+                    </div>
+                </a>
+            `;
+        }
+
+        function renderizarTabela() {
+            const tbody = document.getElementById('rfq-table-body');
+            const termoBusca = (document.getElementById('filtro-busca').value || '').toLowerCase().trim();
+
+            const filtradas = todasCotacoes.filter(c => {
+                if (filtroStatusAtual !== 'TODOS' && c.status !== filtroStatusAtual) return false;
+                if (termoBusca) {
+                    const matchCodigo = (c.codigo_rfq || '').toLowerCase().includes(termoBusca);
+                    const matchItem = (c.codigo_estoque || c.codigo_item || '').toLowerCase().includes(termoBusca);
+                    const matchTipo = (c.tipo_ativo || c.item_tipo || '').toLowerCase().includes(termoBusca);
+                    const matchModelo = (c.modelo || '').toLowerCase().includes(termoBusca);
+                    const matchFab = (c.fabricante || '').toLowerCase().includes(termoBusca);
+                    const matchOrder = (c.order_number || '').toLowerCase().includes(termoBusca);
+                    const matchResumo = (c.resumo || '').toLowerCase().includes(termoBusca);
+                    if (!matchCodigo && !matchItem && !matchTipo && !matchModelo && !matchFab && !matchOrder && !matchResumo) return false;
+                }
+                return true;
+            });
+
+            if (filtradas.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="8" style="text-align:center; padding:48px 20px; color:var(--text-muted);">
+                            <div style="font-size:32px; margin-bottom:8px;">📦</div>
+                            <div style="font-weight:600; font-size:15px; color:var(--text-main);">Nenhuma ordem de cotação encontrada.</div>
+                            <p style="font-size:12px; margin-top:4px;">Clique em <strong>Detectar Itens Críticos</strong> para gerar cotações para itens sem estoque ou com cobertura insuficiente.</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtradas.map(c => {
+                const dataCriacao = c.data_criacao ? new Date(c.data_criacao).toLocaleDateString('pt-BR') : '-';
+                const dataPrazo = c.data_prazo_resposta ? new Date(c.data_prazo_resposta).toLocaleDateString('pt-BR') : '-';
+                const isRascunho = c.status === 'RASCUNHO';
+                const totalForn = c.total_fornecedores || c.total_fornecedores_vinculados || 0;
+
+                return `
+                    <tr>
+                        <td>
+                            <span class="code-pill">${c.codigo_rfq}</span>
+                        </td>
+                        <td>
+                            ${formatarItemEstoque(c)}
+                        </td>
+                        <td>
+                            <strong style="font-size:14px; color:var(--text-main);">${c.quantidade_solicitada}</strong> ${c.unidade_medida || 'un'}
+                        </td>
+                        <td>
+                            <span style="font-size:12px; color:var(--text-muted); display:inline-flex; align-items:center; gap:4px;">
+                                🏢 <strong>${totalForn}</strong> fornecedor(es)
+                            </span>
+                        </td>
+                        <td style="font-size:12px; color:var(--text-muted);">${dataCriacao}</td>
+                        <td style="font-size:12px; color:var(--text-muted);">${dataPrazo}</td>
+                        <td>
+                            <span class="badge-rfq badge-${c.status}">${c.status}</span>
+                        </td>
+                        <td style="text-align:right;">
+                            <div style="display:inline-flex; gap:6px; justify-content:flex-end;">
+                                ${isRascunho ? `
+                                    <button class="btn-action-sm btn-action-outline" onclick="abrirPreviewEmailDireto(${c.id_cotacao})" title="Visualizar minuta do e-mail preparado em inglês">
+                                        ✉️ Ver E-mail
+                                    </button>
+                                    <button class="btn-action-sm btn-action-primary" onclick="abrirModalRevisao(${c.id_cotacao})">
+                                        ✏️ Revisar & Disparar
+                                    </button>
+                                    <button class="btn-action-sm btn-action-danger" onclick="cancelarCotacao(${c.id_cotacao})" title="Cancelar Cotação">
+                                        ✕
+                                    </button>
+                                    <button class="btn-action-sm btn-action-danger" onclick="apagarCotacao(${c.id_cotacao}, '${c.codigo_rfq}')" title="Apagar E-mail / Cotação da tela" style="background:#fee2e2; border-color:#fca5a5; display:inline-flex; align-items:center; gap:4px;">
+                                        🗑️ Apagar
+                                    </button>
+                                ` : `
+                                    <button class="btn-action-sm btn-action-outline" onclick="abrirModalDetalhes(${c.id_cotacao})">
+                                        👁️ Ver E-mails
+                                    </button>
+                                    ${c.status === 'CANCELADO' ? `
+                                        <button class="btn-action-sm btn-action-primary" onclick="reativarCotacao(${c.id_cotacao})" title="Reativar Cotação para Rascunho">
+                                            ↺ Reativar
+                                        </button>
+                                    ` : `
+                                        <button class="btn-action-sm btn-action-danger" onclick="cancelarCotacao(${c.id_cotacao})" title="Cancelar Cotação">
+                                            ✕
+                                        </button>
+                                    `}
+                                    <button class="btn-action-sm btn-action-danger" onclick="apagarCotacao(${c.id_cotacao}, '${c.codigo_rfq}')" title="Apagar E-mail / Cotação da tela" style="background:#fee2e2; border-color:#fca5a5; display:inline-flex; align-items:center; gap:4px;">
+                                        🗑️ Apagar
+                                    </button>
+                                `}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ─── Detecção Automática de Críticos ───
+        async function detectarItensCriticos() {
+            const btn = document.getElementById('btn-detectar-criticos');
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '⚡ Verificando Estoque...';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch('/api/cotacoes/detectar-criticos', { method: 'POST' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro na detecção');
+
+                showToast(data.message, 'success');
+                await carregarCotacoes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            } finally {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+            }
+        }
+
+        // ─── Modal de Revisão & Aprovação (RFQ) ───
+        async function abrirModalRevisao(idCotacao) {
+            try {
+                const res = await fetch(`/api/cotacoes/${idCotacao}`);
+                if (!res.ok) throw new Error('Erro ao carregar detalhes da cotação');
+                const data = await res.json();
+                cotacaoEmEdicao = data;
+
+                document.getElementById('rev-id-cotacao').value = data.id_cotacao;
+                document.getElementById('modal-rev-titulo').textContent = `Revisar Ordem ${data.codigo_rfq}`;
+                document.getElementById('rev-codigo-rfq').textContent = data.codigo_rfq;
+                
+                const codItem = data.codigo_estoque || data.codigo_item || '-';
+                const tipoItem = data.tipo_ativo || data.item_tipo || 'Sobressalente';
+                const fabItem = data.fabricante || data.item_fabricante || '';
+                const modItem = data.modelo || data.item_modelo || '';
+                const estoqueAtual = data.estoque_atual ?? data.item_quantidade ?? 0;
+                const linkEstoque = `estoque-estrategico.html?id=${data.id_estoque}&codigo=${encodeURIComponent(codItem)}`;
+
+                document.getElementById('rev-item-nome').innerHTML = `
+                    <span style="display:inline-flex; align-items:center; gap:8px;">
+                        <span>${codItem} · ${fabItem ? fabItem + ' ' : ''}${modItem || tipoItem}</span>
+                        <a href="${linkEstoque}" target="_blank" style="font-size:11px; font-weight:700; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; padding:2px 8px; border-radius:4px; text-decoration:none;" title="Abrir item no Estoque Estratégico">
+                            Ver no Estoque ↗
+                        </a>
+                    </span>
+                `;
+                document.getElementById('rev-item-tipo').textContent = `Categoria: ${tipoItem} · ${fabItem ? 'Fabricante: ' + fabItem + ' · ' : ''}Estoque Atual: ${estoqueAtual} ${data.unidade_medida || 'un'}`;
+                document.getElementById('rev-quantidade').value = data.quantidade_solicitada || 1;
+                document.getElementById('rev-observacoes').value = data.observacoes || '';
+
+                // Monta resumo das especificações técnicas
+                const specs = [
+                    (data.potencia_nominal || data.potencia) ? `Potência: ${data.potencia_nominal || data.potencia} ${data.potencia_unidade || 'kW'}` : null,
+                    data.carcaca ? `Carcaça: ${data.carcaca}` : null,
+                    (data.velocidade_nominal || data.rpm) ? `RPM: ${data.velocidade_nominal || data.rpm}` : null,
+                    data.tensao ? `Tensão: ${data.tensao}` : null,
+                    data.bitola_fio_awg ? `Bitola AWG: ${data.bitola_fio_awg}` : null,
+                    data.order_number ? `Part Number: ${data.order_number}` : null,
+                    data.resumo ? `Resumo: ${data.resumo}` : null,
+                    data.rolamento_dianteiro ? `Rolamento DE: ${data.rolamento_dianteiro}` : null,
+                    data.rolamento_traseiro ? `Rolamento NDE: ${data.rolamento_traseiro}` : null
+                ].filter(Boolean);
+
+                document.getElementById('rev-specs-summary').innerHTML = specs.length > 0
+                    ? `<strong>Especificações:</strong> ${specs.join(' · ')}`
+                    : `<em>Nenhuma especificação técnica adicional cadastrada para este item.</em>`;
+
+                // Renderiza Fornecedores com Checkboxes
+                const listaContainer = document.getElementById('rev-lista-fornecedores');
+                const fornecedoresVinculadosIds = (data.fornecedores || []).map(f => f.id_fornecedor);
+
+                if (!data.fornecedores_disponiveis || data.fornecedores_disponiveis.length === 0) {
+                    listaContainer.innerHTML = `
+                        <div style="text-align:center; padding:16px; color:var(--text-muted); font-size:12px;">
+                            ⚠️ Nenhum fornecedor cadastrado para a categoria <strong>${data.item_categoria || 'deste item'}</strong>.<br>
+                            Cadastre fornecedores na tela de Estoque Estratégico para vinculá-los à cotação.
+                        </div>
+                    `;
+                    document.getElementById('rev-qtd-fornecedores-badge').textContent = '0 disponíveis';
+                } else {
+                    listaContainer.innerHTML = data.fornecedores_disponiveis.map(f => {
+                        const isChecked = fornecedoresVinculadosIds.length === 0 || fornecedoresVinculadosIds.includes(f.id_fornecedor);
+                        return `
+                            <label class="fornecedor-check-item">
+                                <div style="display:flex; align-items:center; gap:10px;">
+                                    <input type="checkbox" class="chk-fornecedor" value="${f.id_fornecedor}" ${isChecked ? 'checked' : ''} onchange="atualizarBadgeFornecedores()">
+                                    <div>
+                                        <div style="font-weight:700; font-size:13px; color:var(--text-main);">${f.empresa}</div>
+                                        <div style="font-size:11px; color:var(--text-muted);">${f.nome_contato ? f.nome_contato + ' · ' : ''}${f.email || 'Sem e-mail'}</div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <span style="font-size:11px; color:#10b981; font-weight:600;">${f.telefone || ''}</span>
+                                </div>
+                            </label>
+                        `;
+                    }).join('');
+                    atualizarBadgeFornecedores();
+                }
+
+                // Carrega preview de e-mail
+                await carregarPreviewEmail(data.id_cotacao);
+
+                alternarAbaRevisao('dados');
+                abrirModal('modal-revisao');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        function atualizarBadgeFornecedores() {
+            const selecionados = document.querySelectorAll('.chk-fornecedor:checked').length;
+            document.getElementById('rev-qtd-fornecedores-badge').textContent = `${selecionados} selecionado(s)`;
+        }
+
+        function alternarAbaRevisao(aba) {
+            document.querySelectorAll('.modal-tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('#modal-revisao .tab-pane').forEach(p => p.classList.remove('active'));
+
+            if (aba === 'dados') {
+                document.querySelectorAll('.modal-tab-btn')[0].classList.add('active');
+                document.getElementById('tab-rev-dados').classList.add('active');
+            } else {
+                document.querySelectorAll('.modal-tab-btn')[1].classList.add('active');
+                document.getElementById('tab-rev-preview').classList.add('active');
+                // Atualiza preview caso usuário tenha mudado a quantidade
+                if (cotacaoEmEdicao) {
+                    carregarPreviewEmail(cotacaoEmEdicao.id_cotacao);
+                }
+            }
+        }
+
+        async function abrirPreviewEmailDireto(idCotacao) {
+            await abrirModalRevisao(idCotacao);
+            alternarAbaRevisao('preview');
+        }
+
+        async function reativarCotacao(idCotacao) {
+            try {
+                const res = await fetch(`/api/cotacoes/${idCotacao}/reativar`, { method: 'POST' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao reativar cotação');
+                showToast(data.message, 'success');
+                await carregarCotacoes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function carregarPreviewEmail(idCotacao) {
+            try {
+                const res = await fetch(`/api/cotacoes/${idCotacao}/preview-email`);
+                if (!res.ok) throw new Error('Erro ao gerar preview de e-mail');
+                const data = await res.json();
+
+                document.getElementById('preview-assunto').textContent = data.assunto || 'Sem assunto';
+                const corpo = data.corpo_html || data.corpoHtml;
+                if (corpo) {
+                    document.getElementById('preview-email-corpo').innerHTML = corpo;
+                } else {
+                    document.getElementById('preview-email-corpo').innerHTML = `<pre style="white-space:pre-wrap; font-family:inherit; margin:0;">${data.corpo_texto || data.corpoTexto || 'Nenhum corpo gerado.'}</pre>`;
+                }
+
+                const isSimulado = data.modo_simulado;
+                const badge = document.getElementById('preview-envio-tipo');
+                badge.className = isSimulado ? 'badge-rfq badge-ENVIADO' : 'badge-rfq badge-APROVADO';
+                badge.textContent = isSimulado ? 'Envio Simulado (Dry-Run)' : 'Envio Real via SMTP';
+            } catch (err) {
+                document.getElementById('preview-email-corpo').textContent = 'Erro ao carregar minuta do e-mail: ' + err.message;
+            }
+        }
+
+        function obterFornecedoresSelecionados() {
+            return Array.from(document.querySelectorAll('.chk-fornecedor:checked')).map(el => parseInt(el.value));
+        }
+
+        async function salvarRascunho() {
+            const id = document.getElementById('rev-id-cotacao').value;
+            const quantidade = parseInt(document.getElementById('rev-quantidade').value) || 1;
+            const observacoes = document.getElementById('rev-observacoes').value.trim();
+            const fornecedores_ids = obterFornecedoresSelecionados();
+
+            try {
+                const res = await fetch(`/api/cotacoes/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ quantidade_solicitada: quantidade, observacoes, fornecedores_ids })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao atualizar rascunho');
+
+                showToast('Rascunho atualizado com sucesso!', 'success');
+                fecharModal('modal-revisao');
+                await carregarCotacoes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function confirmarAprovacaoEDisparo() {
+            const id = document.getElementById('rev-id-cotacao').value;
+            const fornecedores_ids = obterFornecedoresSelecionados();
+
+            if (fornecedores_ids.length === 0) {
+                showToast('Selecione ao menos um fornecedor para disparar a cotação.', 'error');
+                return;
+            }
+
+            const isSimulado = (configuracoesAtuais.modo_simulado === '1' || configuracoesAtuais.modo_simulado === 1);
+            const msgConfirmacao = isSimulado 
+                ? `Deseja aprovar e processar esta cotação no MODO SIMULADO?\n\nOs arquivos HTML serão gerados em AssetCare/DATA/cotacoes/ e o status passará para ENVIADO sem disparos externos.`
+                : `ATENÇÃO: O Modo Simulado está DESATIVADO.\n\nDeseja disparar esta cotação agora via SMTP para ${fornecedores_ids.length} fornecedor(es)?`;
+
+            if (!confirm(msgConfirmacao)) return;
+
+            const btn = document.getElementById('btn-aprovar-disparar');
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = 'Processando disparo...';
+            btn.disabled = true;
+
+            try {
+                // Salva alterações primeiro
+                await salvarRascunhoSemFechar(id);
+
+                const res = await fetch(`/api/cotacoes/${id}/aprovar-enviar`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fornecedores_ids })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao processar disparo');
+
+                showToast(data.message, 'success');
+                fecharModal('modal-revisao');
+                await carregarCotacoes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            } finally {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+            }
+        }
+
+        async function salvarRascunhoSemFechar(id) {
+            const quantidade = parseInt(document.getElementById('rev-quantidade').value) || 1;
+            const observacoes = document.getElementById('rev-observacoes').value.trim();
+            const fornecedores_ids = obterFornecedoresSelecionados();
+
+            await fetch(`/api/cotacoes/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ quantidade_solicitada: quantidade, observacoes, fornecedores_ids })
+            });
+        }
+
+        let cotacaoEmDetalhesId = null;
+        let cotacaoEmDetalhesCodigo = '';
+
+        // ─── Modal de Detalhes e Mensagens Enviadas ───
+        async function abrirModalDetalhes(idCotacao) {
+            try {
+                const res = await fetch(`/api/cotacoes/${idCotacao}`);
+                if (!res.ok) throw new Error('Erro ao carregar detalhes');
+                const data = await res.json();
+
+                cotacaoEmDetalhesId = data.id_cotacao;
+                cotacaoEmDetalhesCodigo = data.codigo_rfq;
+
+                const codItem = data.codigo_estoque || data.codigo_item || '-';
+                const tipoItem = data.tipo_ativo || data.item_tipo || 'Sobressalente';
+                const fabItem = data.fabricante || data.item_fabricante || '';
+                const modItem = data.modelo || data.item_modelo || '';
+                const linkEstoque = `estoque-estrategico.html?id=${data.id_estoque}&codigo=${encodeURIComponent(codItem)}`;
+
+                const cabecalho = document.getElementById('detalhes-cabecalho');
+                cabecalho.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <span class="code-pill">${data.codigo_rfq}</span>
+                            <a href="${linkEstoque}" target="_blank" style="margin-left:8px; font-size:15px; color:#2563eb; font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:6px;" title="Ver item no Estoque Estratégico (nova aba)">
+                                <span>${codItem} · ${fabItem ? fabItem + ' ' : ''}${modItem || tipoItem}</span>
+                                <span style="font-size:11px; background:#eff6ff; border:1px solid #bfdbfe; padding:2px 6px; border-radius:4px;">Ver no Estoque ↗</span>
+                            </a>
+                            <span style="font-size:12px; color:var(--text-muted); margin-left:6px;">(${tipoItem})</span>
+                        </div>
+                        <div>
+                            <span class="badge-rfq badge-${data.status}">${data.status}</span>
+                        </div>
+                    </div>
+                    <div style="margin-top:10px; font-size:12px; color:var(--text-muted); display:flex; gap:20px; flex-wrap:wrap;">
+                        <span>📅 Criado em: <strong>${data.data_criacao ? new Date(data.data_criacao).toLocaleDateString('pt-BR') : '-'}</strong></span>
+                        <span>⏰ Prazo: <strong>${data.data_prazo_resposta ? new Date(data.data_prazo_resposta).toLocaleDateString('pt-BR') : '-'}</strong></span>
+                        <span>📦 Quantidade: <strong>${data.quantidade_solicitada} ${data.unidade_medida || 'un'}</strong></span>
+                    </div>
+                `;
+
+                const listaMensagens = document.getElementById('detalhes-mensagens-lista');
+                if (!data.mensagens || data.mensagens.length === 0) {
+                    const minuta = data.minuta_preparada;
+                    listaMensagens.innerHTML = `
+                        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:16px; margin-bottom:14px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+                                <strong style="font-size:13px; color:#0369a1; display:inline-flex; align-items:center; gap:6px;">
+                                    ✉️ Minuta do E-mail Preparado em Inglês para esta Cotação:
+                                </strong>
+                                ${data.status === 'RASCUNHO' ? `
+                                    <button class="btn-action-sm btn-action-primary" onclick="fecharModal('modal-detalhes'); abrirModalRevisao(${data.id_cotacao});">
+                                        ✏️ Revisar & Disparar
+                                    </button>
+                                ` : ''}
+                            </div>
+                            ${minuta ? `
+                                <div style="font-size:12px; margin-bottom:8px; color:var(--text-main);">
+                                    <strong>Assunto:</strong> <span style="font-family:monospace; background:#e0f2fe; color:#0369a1; padding:2px 6px; border-radius:4px;">${minuta.assunto}</span>
+                                </div>
+                                <div style="background:white; border:1px solid #cbd5e1; border-radius:6px; padding:12px; max-height:420px; overflow-y:auto;">
+                                    ${minuta.corpoHtml || minuta.corpo_html || `<pre style="white-space:pre-wrap; margin:0; font-family:inherit;">${minuta.corpoTexto || minuta.corpo_texto}</pre>`}
+                                </div>
+                            ` : `
+                                <div style="color:var(--text-muted); font-size:12px; text-align:center; padding:16px;">
+                                    Nenhuma mensagem disparada ou minuta disponível para esta ordem de cotação.
+                                </div>
+                            `}
+                        </div>
+                    `;
+                } else {
+                    listaMensagens.innerHTML = data.mensagens.map(m => {
+                        const dataEnvio = m.data_envio ? new Date(m.data_envio).toLocaleString('pt-BR') : '-';
+                        const isSimulado = m.status_envio === 'SIMULADO';
+                        return `
+                            <div style="background:#fff; border:1px solid var(--border-color); border-radius:8px; padding:14px; margin-bottom:12px; box-shadow:var(--shadow-sm);">
+                                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
+                                    <div>
+                                        <strong style="color:var(--text-main); font-size:14px;">${m.empresa}</strong>
+                                        <span style="font-size:12px; color:var(--text-muted); margin-left:6px;">&lt;${m.destinatario_email}&gt;</span>
+                                    </div>
+                                    <div style="display:flex; align-items:center; gap:6px;">
+                                        <span class="badge-rfq ${isSimulado ? 'badge-ENVIADO' : 'badge-APROVADO'}">
+                                            ${isSimulado ? '🧪 Simulado' : '✉️ Enviado Real'}
+                                        </span>
+                                        <button class="btn-action-sm btn-action-danger" onclick="apagarMensagemEmail(${m.id_mensagem}, ${data.id_cotacao})" style="font-size:11px; padding:3px 8px; background:#fee2e2; border-color:#fca5a5; display:inline-flex; align-items:center; gap:3px;" title="Apagar este e-mail do sistema">
+                                            🗑️ Apagar E-mail
+                                        </button>
+                                    </div>
+                                </div>
+                                <div style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">
+                                    Disparado em: <strong>${dataEnvio}</strong> · Assunto: <em>${m.assunto}</em>
+                                </div>
+                                ${m.caminho_arquivo_preview ? `
+                                    <div style="background:#f1f5f9; padding:8px 12px; border-radius:6px; font-size:11px; color:#475569; display:flex; justify-content:space-between; align-items:center;">
+                                        <span>📁 Arquivo HTML: <code>${m.caminho_arquivo_preview}</code></span>
+                                        <a href="/${m.caminho_arquivo_preview}" target="_blank" class="btn-action-sm btn-action-outline" style="font-size:11px; padding:3px 8px;">
+                                            Ver HTML ↗
+                                        </a>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `;
+                    }).join('');
+                }
+
+                abrirModal('modal-detalhes');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        // ─── Apagar Cotação / E-mails da Tela e do Banco ───
+        async function apagarCotacao(idCotacao, codigoRfq, fecharModalDetalhes = false) {
+            const rotulo = codigoRfq ? `a ordem ${codigoRfq}` : 'esta cotação';
+            if (!confirm(`Tem certeza de que deseja apagar ${rotulo} e todos os seus e-mails da tela?\n\nEsta ação excluirá permanentemente os registros e arquivos do sistema.`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/cotacoes/${idCotacao}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao apagar cotação');
+
+                showToast(data.message || 'Cotação e e-mails apagados com sucesso!', 'success');
+                if (fecharModalDetalhes) {
+                    fecharModal('modal-detalhes');
+                }
+                fecharModal('modal-revisao');
+                await carregarCotacoes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function apagarCotacaoAtualDetalhes() {
+            if (cotacaoEmDetalhesId) {
+                await apagarCotacao(cotacaoEmDetalhesId, cotacaoEmDetalhesCodigo, true);
+            }
+        }
+
+        async function apagarCotacaoRevisaoAtual() {
+            const id = document.getElementById('rev-id-cotacao').value;
+            const cod = document.getElementById('rev-codigo-rfq').textContent;
+            if (id) {
+                await apagarCotacao(id, cod, false);
+            }
+        }
+
+        async function limparCotacoesCanceladas() {
+            if (!confirm('Deseja apagar da tela TODAS as ordens de cotação com status CANCELADO?\n\nEsta ação excluirá permanentemente os registros cancelados e seus e-mails.')) {
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/cotacoes/limpar-canceladas', { method: 'POST' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao limpar canceladas');
+
+                showToast(data.message, 'success');
+                await carregarCotacoes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function apagarMensagemEmail(idMensagem, idCotacao) {
+            if (!confirm('Deseja realmente apagar este registro de e-mail disparado? O arquivo HTML e o histórico serão excluídos.')) {
+                return;
+            }
+
+            try {
+                const res = await fetch(`/api/cotacoes/mensagens/${idMensagem}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao apagar e-mail');
+
+                showToast(data.message, 'success');
+                // Recarrega o modal de detalhes e a lista geral
+                await abrirModalDetalhes(idCotacao);
+                await carregarCotacoes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        // ─── Cancelar Cotação ───
+        async function cancelarCotacao(id) {
+            if (!confirm('Tem certeza de que deseja cancelar esta ordem de cotação?')) return;
+            try {
+                const res = await fetch(`/api/cotacoes/${id}/cancelar`, { method: 'POST' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao cancelar');
+                showToast(data.message, 'success');
+                await carregarCotacoes();
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        // ─── Nova Cotação Manual ───
+        async function carregarItensEstoque() {
+            try {
+                const res = await fetch('/api/estoque');
+                if (!res.ok) return;
+                itensEstoqueDisponiveis = await res.json();
+
+                const select = document.getElementById('nova-item-select');
+                select.innerHTML = '<option value="">-- Selecione um item --</option>' +
+                    itensEstoqueDisponiveis.map(item => {
+                        return `<option value="${item.id}">${item.codigo} - ${item.tipo || 'Ativo'} (${item.fabricante || 'Geral'}) [Qtd: ${item.quantidade}]</option>`;
+                    }).join('');
+            } catch (err) {
+                console.warn('Erro ao carregar estoque para cotação manual:', err);
+            }
+        }
+
+        function abrirModalNovaCotacao() {
+            abrirModal('modal-nova-cotacao');
+        }
+
+        function aoSelecionarItemNovaCotacao() {
+            // Opcional para preencher specs caso necessário
+        }
+
+        async function criarCotacaoManual() {
+            const idItem = document.getElementById('nova-item-select').value;
+            const quantidade = parseInt(document.getElementById('nova-quantidade').value) || 1;
+            const motivo = document.getElementById('nova-motivo').value;
+            const observacoes = document.getElementById('nova-observacoes').value.trim();
+
+            if (!idItem) {
+                showToast('Selecione um item do estoque.', 'error');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/cotacoes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id_item_estoque: parseInt(idItem),
+                        quantidade_solicitada: quantidade,
+                        motivo,
+                        observacoes
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao criar cotação');
+
+                showToast(data.message, 'success');
+                fecharModal('modal-nova-cotacao');
+                await carregarCotacoes();
+
+                // Já abre a revisão da cotação criada
+                if (data.id_cotacao) {
+                    abrirModalRevisao(data.id_cotacao);
+                }
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+    </script>
+</body>
+</html>
+

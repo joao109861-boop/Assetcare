@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AssetCare - Portal de Campo do Ativo</title>
+    
+    <!-- Google Fonts: Montserrat -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    
+    <style>
+        :root {
+            --brand-primary: #0284c7;
+            --brand-primary-dark: #0369a1;
+            --brand-accent: #0ea5e9;
+            --danger-color: #ef4444;
+            --danger-dark: #dc2626;
+            --warning-color: #f59e0b;
+            --warning-dark: #d97706;
+            --success-color: #10b981;
+            --success-dark: #059669;
+            --card-bg: #ffffff;
+            --page-bg: #f1f5f9;
+            --text-main: #0f172a;
+            --text-sub: #475569;
+            --border-light: #e2e8f0;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--page-bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            padding-bottom: 90px;
+        }
+
+        /* Top Mobile App Bar */
+        .app-bar {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: white;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .app-bar-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .app-bar-logo {
+            height: 30px;
+            width: auto;
+            background: white;
+            padding: 3px 8px;
+            border-radius: 6px;
+        }
+
+        .app-bar-title {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #94a3b8;
+        }
+
+        .badge-coberto {
+            background: rgba(16, 185, 129, 0.2);
+            color: #34d399;
+            border: 1px solid #059669;
+            padding: 4px 10px;
+            border-radius: 50px;
+            font-size: 11px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        /* Container Principal */
+        .portal-container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        /* Card Principal do Ativo */
+        .asset-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+            border: 1px solid var(--border-light);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .asset-header-tag {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .tag-pill {
+            background: #0f172a;
+            color: white;
+            font-size: 14px;
+            font-weight: 800;
+            padding: 5px 12px;
+            border-radius: 8px;
+            letter-spacing: 0.05em;
+        }
+
+        .category-pill {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .category-motor { background: #e0f2fe; color: #0369a1; }
+        .category-inversor { background: #f3e8ff; color: #7e22ce; }
+        .category-plc { background: #dcfce7; color: #15803d; }
+
+        .asset-title {
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--text-main);
+            margin: 4px 0 8px 0;
+            line-height: 1.3;
+        }
+
+        .asset-meta {
+            font-size: 12px;
+            color: var(--text-sub);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 12px;
+        }
+
+        .asset-meta span {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* ── Botões de Ação Imediata (3 Botões) ── */
+        .action-matrix {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .btn-action-hero {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+            border-radius: 14px;
+            border: none;
+            color: white;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-action-hero:active {
+            transform: scale(0.98);
+        }
+
+        .btn-action-hero .action-content {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .btn-action-hero .action-icon {
+            font-size: 26px;
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .btn-action-hero .action-text h4 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: -0.01em;
+        }
+
+        .btn-action-hero .action-text p {
+            margin: 2px 0 0 0;
+            font-size: 11px;
+            opacity: 0.9;
+            font-weight: 500;
+        }
+
+        .btn-action-hero .action-arrow {
+            font-size: 18px;
+            opacity: 0.7;
+        }
+
+        /* Cores Específicas dos Botões */
+        .btn-emergency {
+            background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+            box-shadow: 0 6px 18px rgba(239, 68, 68, 0.35);
+        }
+
+        .btn-support {
+            background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%);
+            box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+        }
+
+        .btn-preventive {
+            background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+            box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+        }
+
+        /* ── Card do Estoque Estratégico ── */
+        .stock-reserve-card {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: white;
+            border-radius: 16px;
+            padding: 18px;
+            margin-bottom: 20px;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stock-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 8px;
+        }
+
+        .stock-card-title {
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #38bdf8;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stock-qty-badge {
+            background: #10b981;
+            color: white;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 20px;
+        }
+
+        .stock-coords-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .coord-box {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            padding: 10px 8px;
+            text-align: center;
+        }
+
+        .coord-label {
+            font-size: 10px;
+            color: #94a3b8;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 3px;
+        }
+
+        .coord-value {
+            font-size: 13px;
+            font-weight: 800;
+            color: #f8fafc;
+            word-break: break-word;
+        }
+
+        .stock-item-desc {
+            font-size: 12px;
+            color: #cbd5e1;
+            margin-top: 10px;
+            line-height: 1.4;
+            background: rgba(0,0,0,0.2);
+            padding: 8px 10px;
+            border-radius: 8px;
+        }
+
+        /* ── Seções Expansíveis / Acordeão ── */
+        .section-box {
+            background: white;
+            border-radius: 14px;
+            border: 1px solid var(--border-light);
+            margin-bottom: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+        }
+
+        .section-box-header {
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            user-select: none;
+            background: #ffffff;
+            transition: background 0.2s;
+        }
+
+        .section-box-header:active {
+            background: #f8fafc;
+        }
+
+        .section-box-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-badge-count {
+            background: #f1f5f9;
+            color: var(--text-sub);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 50px;
+        }
+
+        .section-box-content {
+            padding: 0 16px 16px 16px;
+            display: block;
+        }
+
+        .section-box.collapsed .section-box-content {
+            display: none;
+        }
+
+        .section-box.collapsed .section-arrow {
+            transform: rotate(-90deg);
+        }
+
+        .section-arrow {
+            font-size: 13px;
+            color: #94a3b8;
+            transition: transform 0.2s;
+        }
+
+        /* Lista de Arquivos e Manuais */
+        .file-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            background: #f8fafc;
+            border: 1px solid var(--border-light);
+            border-radius: 10px;
+            text-decoration: none;
+            color: var(--text-main);
+            transition: all 0.2s;
+        }
+
+        .file-item:active {
+            background: #e2e8f0;
+        }
+
+        .file-item-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .file-item-icon {
+            font-size: 20px;
+            color: #ef4444;
+            flex-shrink: 0;
+        }
+
+        .file-item-text {
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .btn-view-file {
+            background: var(--brand-primary);
+            color: white;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        /* Galeria de Fotos e Esquemas */
+        .media-grid-mobile {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .media-card-mobile {
+            background: #f8fafc;
+            border: 1px solid var(--border-light);
+            border-radius: 10px;
+            overflow: hidden;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .media-card-mobile img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .media-caption {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-main);
+            padding: 6px 8px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            background: white;
+        }
+
+        /* Tabela de Especificações */
+        .spec-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .spec-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .spec-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .spec-table td.spec-name {
+            color: var(--text-sub);
+            font-weight: 600;
+            width: 45%;
+        }
+
+        .spec-table td.spec-val {
+            color: var(--text-main);
+            font-weight: 700;
+            text-align: right;
+        }
+
+        /* ── Modal de Identificação do Operador ── */
+        .modal-operator-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+
+        .modal-operator-overlay.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal-operator-sheet {
+            background: white;
+            width: 100%;
+            max-width: 500px;
+            border-radius: 24px 24px 0 0;
+            padding: 24px 20px 30px 20px;
+            box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.2);
+            animation: slideUp 0.3s ease-out;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .sheet-handle {
+            width: 40px;
+            height: 4px;
+            background: #cbd5e1;
+            border-radius: 4px;
+            margin: 0 auto 16px auto;
+        }
+
+        .sheet-title {
+            font-size: 18px;
+            font-weight: 800;
+            margin: 0 0 4px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sheet-subtitle {
+            font-size: 12px;
+            color: var(--text-sub);
+            margin: 0 0 16px 0;
+        }
+
+        .form-group-custom {
+            margin-bottom: 14px;
+        }
+
+        .form-group-custom label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-main);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 6px;
+        }
+
+        .form-control-custom {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+            font-family: inherit;
+            font-size: 14px;
+            color: var(--text-main);
+            background: #f8fafc;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-control-custom:focus {
+            border-color: var(--brand-primary);
+            background: white;
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+        }
+
+        .btn-submit-action {
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 800;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 16px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+        }
+
+        .btn-cancel-action {
+            width: 100%;
+            padding: 10px;
+            background: none;
+            border: none;
+            color: var(--text-sub);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 8px;
+        }
+
+        /* Modal Visualizador de Imagem / Zoom */
+        .image-viewer-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.92);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .image-viewer-modal.active {
+            display: flex;
+        }
+
+        .image-viewer-modal img {
+            max-width: 100%;
+            max-height: 85vh;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .btn-close-viewer {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Loading Skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 6px;
+        }
+
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header do App Mobile -->
+    <header class="app-bar">
+        <div class="app-bar-brand">
+            <img src="assets/img/logo_ihtech.svg" alt="IHTECH" class="app-bar-logo">
+            <span class="app-bar-title">AssetCare Mobile</span>
+        </div>
+        <div id="badge-status-container">
+            <span class="badge-coberto">🛡️ Ativo Coberto</span>
+        </div>
+    </header>
+
+    <main class="portal-container">
+        
+        <!-- Estado de Carregamento -->
+        <div id="loading-state" style="padding: 30px 10px; text-align: center;">
+            <div style="font-size: 32px; margin-bottom: 12px; animation: spin 1.2s infinite linear;">⚙️</div>
+            <h3 style="font-size: 16px; font-weight: 700; color: #475569; margin: 0;">Carregando Ativo...</h3>
+            <p style="font-size: 12px; color: #94a3b8; margin: 4px 0 0 0;">Consultando especificações técnicas e sobressalente no estoque</p>
+        </div>
+        <style>@keyframes spin { 100% { transform: rotate(360deg); } }</style>
+
+        <!-- Conteúdo Principal do Ativo (oculto até carregar) -->
+        <div id="asset-content" style="display: none;">
+
+            <!-- Card Resumo do Ativo -->
+            <div class="asset-card">
+                <div class="asset-header-tag">
+                    <span class="tag-pill" id="lbl-tag">TAG: ...</span>
+                    <span class="category-pill category-motor" id="lbl-category">⚙️ Motor Elétrico</span>
+                </div>
+                <h1 class="asset-title" id="lbl-title">Carregando Ativo...</h1>
+                
+                <div class="asset-meta">
+                    <span>🏭 <strong id="lbl-empresa">Cliente</strong> &bull; <span id="lbl-unidade">Unidade</span></span>
+                    <span>🏷️ <strong>Fabricante/Modelo:</strong> <span id="lbl-fab-modelo">...</span></span>
+                    <span id="row-part-number" style="display: none;">🔢 <strong>Order/Part Number:</strong> <span id="lbl-order-number">...</span></span>
+                    <span>⚡ <strong>Criticidade:</strong> <span id="lbl-criticidade">Alta</span> &bull; <strong>Saúde:</strong> <span id="lbl-saude">100%</span></span>
+                </div>
+            </div>
+
+            <!-- Matriz de 3 Botões de Ação Imediata -->
+            <div class="action-matrix">
+                <!-- Botão 1: Emergência / Queima -->
+                <button class="btn-action-hero btn-emergency" onclick="abrirModalChamado('EMERGENCIA')">
+                    <div class="action-content">
+                        <div class="action-icon">🔴</div>
+                        <div class="action-text">
+                            <h4>EMERGÊNCIA / QUEIMA OU DANO</h4>
+                            <p>Parada de linha, desarme ou queima do ativo</p>
+                        </div>
+                    </div>
+                    <div class="action-arrow">➔</div>
+                </button>
+
+                <!-- Botão 2: Suporte Técnico / Dúvidas -->
+                <button class="btn-action-hero btn-support" onclick="abrirModalChamado('SUPORTE')">
+                    <div class="action-content">
+                        <div class="action-icon">🟡</div>
+                        <div class="action-text">
+                            <h4>SUPORTE TÉCNICO & ESQUEMA</h4>
+                            <p>Dúvidas em campo, alarmes ou parâmetros</p>
+                        </div>
+                    </div>
+                    <div class="action-arrow">➔</div>
+                </button>
+
+                <!-- Botão 3: Solicitar Preventiva / Troca -->
+                <button class="btn-action-hero btn-preventive" onclick="abrirModalChamado('PREVENTIVA')">
+                    <div class="action-content">
+                        <div class="action-icon">🟢</div>
+                        <div class="action-text">
+                            <h4>TROCA PROGRAMADA / REVISÃO</h4>
+                            <p>Agendar substituição ou envio de sobressalente</p>
+                        </div>
+                    </div>
+                    <div class="action-arrow">➔</div>
+                </button>
+            </div>
+
+            <!-- Card de Localização no Estoque Estratégico -->
+            <div class="stock-reserve-card">
+                <div class="stock-card-header">
+                    <div class="stock-card-title">
+                        <span>📦</span> Sobressalente no Estoque Estratégico
+                    </div>
+                    <span class="stock-qty-badge" id="lbl-stock-qty">Disponível</span>
+                </div>
+
+                <div id="stock-coords-container">
+                    <div class="stock-coords-grid">
+                        <div class="coord-box">
+                            <div class="coord-label">Sala / Galpão</div>
+                            <div class="coord-value" id="lbl-stock-sala">Almoxarifado</div>
+                        </div>
+                        <div class="coord-box">
+                            <div class="coord-label">Prateleira</div>
+                            <div class="coord-value" id="lbl-stock-prateleira">A-01</div>
+                        </div>
+                        <div class="coord-box">
+                            <div class="coord-label">Nível</div>
+                            <div class="coord-value" id="lbl-stock-nivel">Nível 1</div>
+                        </div>
+                    </div>
+                    <div class="stock-item-desc" id="lbl-stock-info">
+                        <strong>Código Estoque:</strong> <span id="lbl-stock-code">...</span> &bull; 
+                        <span id="lbl-stock-desc">Item pronto para envio imediato.</span>
+                    </div>
+                </div>
+
+                <div id="stock-unmapped-container" style="display: none; padding: 10px 0; text-align: center;">
+                    <p style="font-size: 12px; color: #94a3b8; margin: 0;">Item sobressalente em separação logística para este contrato.</p>
+                </div>
+            </div>
+
+            <!-- Seção 1: Esquemas de Ligação Elétrica -->
+            <div class="section-box" id="box-esquemas">
+                <div class="section-box-header" onclick="toggleSection('box-esquemas')">
+                    <div class="section-box-title">
+                        <span>📐</span> Esquemas de Ligação
+                        <span class="section-badge-count" id="badge-esquemas">0</span>
+                    </div>
+                    <span class="section-arrow">▼</span>
+                </div>
+                <div class="section-box-content">
+                    <div class="media-grid-mobile" id="grid-esquemas">
+                        <!-- Inserido dinamicamente -->
+                    </div>
+                    <div id="empty-esquemas" style="display: none; font-size: 12px; color: #94a3b8; text-align: center; padding: 10px;">
+                        Nenhum esquema de ligação cadastrado ainda.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seção 2: Manuais e Datasheets (PDF) -->
+            <div class="section-box" id="box-manuais">
+                <div class="section-box-header" onclick="toggleSection('box-manuais')">
+                    <div class="section-box-title">
+                        <span>📄</span> Manuais & Datasheets
+                        <span class="section-badge-count" id="badge-manuais">0</span>
+                    </div>
+                    <span class="section-arrow">▼</span>
+                </div>
+                <div class="section-box-content">
+                    <div class="file-list" id="list-manuais">
+                        <!-- Inserido dinamicamente -->
+                    </div>
+                    <div id="empty-manuais" style="display: none; font-size: 12px; color: #94a3b8; text-align: center; padding: 10px;">
+                        Nenhum manual técnico em PDF cadastrado.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seção 3: Fotos do Equipamento e Plaqueta -->
+            <div class="section-box" id="box-fotos">
+                <div class="section-box-header" onclick="toggleSection('box-fotos')">
+                    <div class="section-box-title">
+                        <span>📸</span> Fotos & Plaqueta de Identificação
+                        <span class="section-badge-count" id="badge-fotos">0</span>
+                    </div>
+                    <span class="section-arrow">▼</span>
+                </div>
+                <div class="section-box-content">
+                    <div class="media-grid-mobile" id="grid-fotos">
+                        <!-- Inserido dinamicamente -->
+                    </div>
+                    <div id="empty-fotos" style="display: none; font-size: 12px; color: #94a3b8; text-align: center; padding: 10px;">
+                        Nenhuma foto cadastrada.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Seção 4: Especificações Técnicas Completas -->
+            <div class="section-box" id="box-specs">
+                <div class="section-box-header" onclick="toggleSection('box-specs')">
+                    <div class="section-box-title">
+                        <span>⚡</span> Especificações Técnicas de Placa
+                    </div>
+                    <span class="section-arrow">▼</span>
+                </div>
+                <div class="section-box-content">
+                    <table class="spec-table">
+                        <tbody id="tbl-specs-body">
+                            <!-- Inserido dinamicamente conforme categoria -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Modal de Identificação do Operador para Envio no WhatsApp -->
+    <div class="modal-operator-overlay" id="modal-operator">
+        <div class="modal-operator-sheet">
+            <div class="sheet-handle"></div>
+            <h3 class="sheet-title" id="modal-action-title">🔴 Chamado de Emergência</h3>
+            <p class="sheet-subtitle">Os dados abaixo serão enviados à Central IHTECH AssetCare junto à localização do sobressalente no estoque.</p>
+
+            <form id="form-chamado" onsubmit="enviarChamadoWhatsApp(event)">
+                <div class="form-group-custom">
+                    <label for="input-operador-nome">Seu Nome / Função *</label>
+                    <input type="text" id="input-operador-nome" class="form-control-custom" placeholder="Ex: Carlos Oliveira (Eletricista)" required>
+                </div>
+
+                <div class="form-group-custom">
+                    <label for="input-operador-telefone">Seu WhatsApp / Telefone *</label>
+                    <input type="tel" id="input-operador-telefone" class="form-control-custom" placeholder="Ex: (11) 98888-7777" required>
+                </div>
+
+                <div class="form-group-custom">
+                    <label for="input-operador-obs">Relato da Ocorrência (Opcional)</label>
+                    <textarea id="input-operador-obs" class="form-control-custom" rows="3" placeholder="Ex: Motor aqueceu em demasia e parou o acionamento da esteira..."></textarea>
+                </div>
+
+                <button type="submit" class="btn-submit-action" id="btn-modal-submit">
+                    <span>📲</span> Abrir WhatsApp da Central IHTECH
+                </button>
+
+                <button type="button" class="btn-cancel-action" onclick="fecharModalChamado()">
+                    Voltar / Cancelar
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Visualizador de Imagem / Zoom -->
+    <div class="image-viewer-modal" id="image-viewer" onclick="fecharViewer(event)">
+        <button class="btn-close-viewer" onclick="fecharViewer(event)">✕</button>
+        <img id="viewer-img" src="" alt="Ampliação do Esquema / Foto">
+    </div>
+
+    <!-- Script de Inicialização e Lógica da Tela -->
+    <script>
+        let ativoDataGlobal = null;
+        let tipoChamadoAtual = 'EMERGENCIA';
+
+        // Obter id da URL (?id=... ou ?id_ativo=... ou ?id_estoque=...)
+        const urlParams = new URLSearchParams(window.location.search);
+        const ativoId = urlParams.get('id') || urlParams.get('id_ativo') || urlParams.get('id_estoque') || '18';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            carregarDadosAtivo(ativoId);
+            recuperarDadosOperadorLocal();
+        });
+
+        async function carregarDadosAtivo(id) {
+            try {
+                const res = await fetch(`/api/public/ativo-qr/${id}`);
+                if (!res.ok) throw new Error('Não foi possível carregar os dados do ativo.');
+                
+                const data = await res.json();
+                if (!data.sucesso || !data.ativo) throw new Error('Ativo não localizado.');
+                
+                ativoDataGlobal = data;
+                renderizarTela(data);
+            } catch (err) {
+                console.error('Erro ao carregar ativo:', err);
+                document.getElementById('loading-state').innerHTML = `
+                    <div style="font-size: 32px; margin-bottom: 12px; color: #ef4444;">⚠️</div>
+                    <h3 style="font-size: 16px; font-weight: 700; color: #ef4444; margin: 0;">Ativo Não Encontrado</h3>
+                    <p style="font-size: 12px; color: #64748b; margin: 6px 0 16px 0;">O código informado não corresponde a um ativo coberto ativo.</p>
+                    <button onclick="window.location.reload()" class="btn btn-primary btn-sm" style="padding: 8px 18px; border-radius: 8px; border:none; cursor:pointer;">Tentar Novamente</button>
+                `;
+            }
+        }
+
+        function renderizarTela(data) {
+            const a = data.ativo;
+            const c = data.caracteristicas || {};
+            const e = data.estoque_sobressalente;
+            const m = data.midias || { fotos: [], esquemas: [], manuais: [] };
+
+            // Cabeçalho e Metadados
+            document.getElementById('lbl-tag').textContent = a.tag || `TAG-${a.id}`;
+            document.getElementById('lbl-title').textContent = a.descricao || 'Ativo Industrial Coberto';
+            document.getElementById('lbl-empresa').textContent = a.empresa || 'Cliente';
+            document.getElementById('lbl-unidade').textContent = a.unidade || 'Unidade Principal';
+            document.getElementById('lbl-fab-modelo').textContent = `${a.fabricante || 'Fabricante N/I'} - ${a.modelo || ''}`;
+            document.getElementById('lbl-criticidade').textContent = a.criticidade || 'Alta';
+            document.getElementById('lbl-saude').textContent = `${a.saude_percent || 100}%`;
+
+            if (a.order_number) {
+                document.getElementById('row-part-number').style.display = 'flex';
+                document.getElementById('lbl-order-number').textContent = a.order_number;
+            }
+
+            // Categoria (Motor, Inversor, PLC)
+            const catBadge = document.getElementById('lbl-category');
+            if (a.categoria === 'INVERSOR') {
+                catBadge.className = 'category-pill category-inversor';
+                catBadge.innerHTML = '⚡ Inversor de Frequência';
+            } else if (a.categoria === 'PLC') {
+                catBadge.className = 'category-pill category-plc';
+                catBadge.innerHTML = '🎛️ Automação / PLC';
+            } else {
+                catBadge.className = 'category-pill category-motor';
+                catBadge.innerHTML = '⚙️ Motor Elétrico';
+            }
+
+            // Estoque Estratégico Sobressalente
+            if (e && e.sala) {
+                document.getElementById('stock-coords-container').style.display = 'block';
+                document.getElementById('stock-unmapped-container').style.display = 'none';
+                document.getElementById('lbl-stock-sala').textContent = e.sala || 'Almoxarifado';
+                document.getElementById('lbl-stock-prateleira').textContent = e.prateleira || 'A-01';
+                document.getElementById('lbl-stock-nivel').textContent = e.nivel || 'Nível 1';
+                document.getElementById('lbl-stock-code').textContent = e.codigo_estoque || 'DISPONÍVEL';
+                document.getElementById('lbl-stock-qty').textContent = `${e.quantidade} em estoque`;
+                document.getElementById('lbl-stock-desc').textContent = `${e.fabricante || ''} ${e.modelo || ''} - Substituto imediato.`;
+            } else {
+                document.getElementById('stock-coords-container').style.display = 'none';
+                document.getElementById('stock-unmapped-container').style.display = 'block';
+                document.getElementById('lbl-stock-qty').textContent = 'Em Separação';
+                document.getElementById('lbl-stock-qty').style.background = '#f59e0b';
+            }
+
+            // Renderizar Esquemas de Ligação
+            const gridEsquemas = document.getElementById('grid-esquemas');
+            gridEsquemas.innerHTML = '';
+            document.getElementById('badge-esquemas').textContent = m.esquemas.length;
+            if (m.esquemas.length === 0) {
+                document.getElementById('empty-esquemas').style.display = 'block';
+            } else {
+                document.getElementById('empty-esquemas').style.display = 'none';
+                m.esquemas.forEach(esq => {
+                    const card = document.createElement('div');
+                    card.className = 'media-card-mobile';
+                    card.onclick = () => abrirViewer(esq.url);
+                    card.innerHTML = `
+                        <img src="${esq.url}" alt="${esq.titulo}">
+                        <div class="media-caption">📐 ${esq.titulo}</div>
+                    `;
+                    gridEsquemas.appendChild(card);
+                });
+            }
+
+            // Renderizar Manuais (PDFs)
+            const listManuais = document.getElementById('list-manuais');
+            listManuais.innerHTML = '';
+            document.getElementById('badge-manuais').textContent = m.manuais.length;
+            if (m.manuais.length === 0) {
+                document.getElementById('empty-manuais').style.display = 'block';
+            } else {
+                document.getElementById('empty-manuais').style.display = 'none';
+                m.manuais.forEach(man => {
+                    const item = document.createElement('a');
+                    item.className = 'file-item';
+                    item.href = man.url;
+                    item.target = '_blank';
+                    item.innerHTML = `
+                        <div class="file-item-info">
+                            <span class="file-item-icon">📄</span>
+                            <span class="file-item-text">${man.titulo}</span>
+                        </div>
+                        <button class="btn-view-file">Abrir PDF</button>
+                    `;
+                    listManuais.appendChild(item);
+                });
+            }
+
+            // Renderizar Fotos e Plaqueta
+            const gridFotos = document.getElementById('grid-fotos');
+            gridFotos.innerHTML = '';
+            document.getElementById('badge-fotos').textContent = m.fotos.length;
+            if (m.fotos.length === 0) {
+                document.getElementById('empty-fotos').style.display = 'block';
+            } else {
+                document.getElementById('empty-fotos').style.display = 'none';
+                m.fotos.forEach(fot => {
+                    const card = document.createElement('div');
+                    card.className = 'media-card-mobile';
+                    card.onclick = () => abrirViewer(fot.url);
+                    card.innerHTML = `
+                        <img src="${fot.url}" alt="${fot.titulo}">
+                        <div class="media-caption">📸 ${fot.titulo}</div>
+                    `;
+                    gridFotos.appendChild(card);
+                });
+            }
+
+            // Renderizar Especificações Técnicas de Acordo com Categoria
+            const tbodySpecs = document.getElementById('tbl-specs-body');
+            tbodySpecs.innerHTML = '';
+
+            if (a.categoria === 'MOTOR') {
+                adicionarLinhaSpec(tbodySpecs, 'Potência Nominal', c.potencia_nominal ? `${c.potencia_nominal} ${c.potencia_unidade || 'cv'}` : '-');
+                adicionarLinhaSpec(tbodySpecs, 'Tensão', c.tensao ? `${c.tensao} V` : '-');
+                adicionarLinhaSpec(tbodySpecs, 'Corrente Nominal', c.corrente_nominal ? `${c.corrente_nominal} A` : '-');
+                adicionarLinhaSpec(tbodySpecs, 'Velocidade / Rotação', c.velocidade_nominal ? `${c.velocidade_nominal} RPM` : '-');
+                adicionarLinhaSpec(tbodySpecs, 'Frequência', c.frequencia ? `${c.frequencia} Hz` : '60 Hz');
+                adicionarLinhaSpec(tbodySpecs, 'Carcaça', c.carcaca || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Classe de Isolamento', c.classe_isolamento || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Grau de Proteção', c.grau_protecao || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Rolamento Dianteiro', c.rolamento_dianteiro || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Rolamento Traseiro', c.rolamento_traseiro || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Caixa de Ligação', c.caixa_ligacao_posicao ? `Posição: ${c.caixa_ligacao_posicao}` : '-');
+            } else if (a.categoria === 'INVERSOR') {
+                adicionarLinhaSpec(tbodySpecs, 'Potência (kW / HP)', `${c.potencia_kw || '-'} kW / ${c.potencia_hp || '-'} HP`);
+                adicionarLinhaSpec(tbodySpecs, 'Corrente de Saída', c.corrente_saida ? `${c.corrente_saida} A` : '-');
+                adicionarLinhaSpec(tbodySpecs, 'Alimentação / Tensão', c.alimentacao || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Fases', c.fases || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Tamanho / Frame', c.tamanho || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Grau de Proteção', c.grau_protecao || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Rede / Comunicação', c.comunicacao || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Transistor de Frenagem', c.transistor_frenado || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Equipamento Movido', c.equipamento_movido || '-');
+            } else {
+                // PLC / Automação
+                adicionarLinhaSpec(tbodySpecs, 'Fabricante', c.fabricante || a.fabricante || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Modelo', c.modelo || a.modelo || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Order Number / Part Number', c.order_number || a.order_number || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Descrição Funcional', c.descricao || a.descricao || '-');
+                adicionarLinhaSpec(tbodySpecs, 'Resumo Técnico', c.resumo || '-');
+            }
+
+            // Exibir conteúdo
+            document.getElementById('loading-state').style.display = 'none';
+            document.getElementById('asset-content').style.display = 'block';
+        }
+
+        function adicionarLinhaSpec(tbody, nome, valor) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="spec-name">${nome}</td>
+                <td class="spec-val">${valor || '-'}</td>
+            `;
+            tbody.appendChild(tr);
+        }
+
+        function toggleSection(id) {
+            const box = document.getElementById(id);
+            box.classList.toggle('collapsed');
+        }
+
+        // ── Lógica de Abertura e Envio de Chamado WhatsApp ──
+
+        function abrirModalChamado(tipo) {
+            tipoChamadoAtual = tipo;
+            const modal = document.getElementById('modal-operator');
+            const titleEl = document.getElementById('modal-action-title');
+            const submitBtn = document.getElementById('btn-modal-submit');
+
+            if (tipo === 'EMERGENCIA') {
+                titleEl.innerHTML = '🔴 Chamado de Emergência / Queima';
+                submitBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)';
+            } else if (tipo === 'SUPORTE') {
+                titleEl.innerHTML = '🟡 Suporte Técnico & Dúvidas';
+                submitBtn.style.background = 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)';
+            } else {
+                titleEl.innerHTML = '🟢 Solicitação de Troca Programada';
+                submitBtn.style.background = 'linear-gradient(135deg, #10b981 0%, #047857 100%)';
+            }
+
+            modal.classList.add('active');
+        }
+
+        function fecharModalChamado() {
+            document.getElementById('modal-operator').classList.remove('active');
+        }
+
+        function recuperarDadosOperadorLocal() {
+            const savedName = localStorage.getItem('assetcare_op_nome');
+            const savedPhone = localStorage.getItem('assetcare_op_tel');
+            if (savedName) document.getElementById('input-operador-nome').value = savedName;
+            if (savedPhone) document.getElementById('input-operador-telefone').value = savedPhone;
+        }
+
+        function enviarChamadoWhatsApp(event) {
+            event.preventDefault();
+
+            const nome = document.getElementById('input-operador-nome').value.trim();
+            const tel = document.getElementById('input-operador-telefone').value.trim();
+            const obs = document.getElementById('input-operador-obs').value.trim();
+
+            if (!nome || !tel) {
+                alert('Por favor, informe seu nome e telefone.');
+                return;
+            }
+
+            // Salvar no localStorage para uso futuro no mesmo dispositivo
+            localStorage.setItem('assetcare_op_nome', nome);
+            localStorage.setItem('assetcare_op_tel', tel);
+
+            const a = ativoDataGlobal ? ativoDataGlobal.ativo : {};
+            const e = ativoDataGlobal ? ativoDataGlobal.estoque_sobressalente : null;
+            const wpDestino = (ativoDataGlobal && ativoDataGlobal.whatsapp_central) ? ativoDataGlobal.whatsapp_central : '595991950411';
+
+            let tituloAlerta = '🚨 *CHAMADO ASSETCARE - EMERGÊNCIA / QUEIMA*';
+            if (tipoChamadoAtual === 'SUPORTE') {
+                tituloAlerta = '🟡 *CHAMADO ASSETCARE - SUPORTE TÉCNICO & ESQUEMA*';
+            } else if (tipoChamadoAtual === 'PREVENTIVA') {
+                tituloAlerta = '🟢 *CHAMADO ASSETCARE - SOLICITAÇÃO DE TROCA PROGRAMADA*';
+            }
+
+            let msg = `${tituloAlerta}\n\n`;
+            msg += `👤 *Solicitante:* ${nome}\n`;
+            msg += `📱 *Contato:* ${tel}\n\n`;
+
+            msg += `🏭 *Empresa:* ${a.empresa || 'Não informado'} - ${a.unidade || ''}\n`;
+            msg += `⚙️ *Ativo TAG:* ${a.tag || 'N/A'}\n`;
+            msg += `📝 *Descrição:* ${a.descricao || ''}\n`;
+            msg += `🏷️ *Fabricante / Modelo:* ${a.fabricante || ''} ${a.modelo || ''}\n`;
+            if (a.order_number) msg += `🔢 *Part Number:* ${a.order_number}\n`;
+
+            msg += `\n📦 *SOBRESSALENTE NO ESTOQUE ESTRATÉGICO:*\n`;
+            if (e && e.sala) {
+                msg += `• Código Estoque: ${e.codigo_estoque || 'DISPONÍVEL'}\n`;
+                msg += `• Localização: *${e.sala}* | *${e.prateleira}* | *${e.nivel}*\n`;
+                msg += `• Quantidade Reserva: ${e.quantidade} und\n`;
+            } else {
+                msg += `• Status: Em verificação logística / separação\n`;
+            }
+
+            if (obs) {
+                msg += `\n💬 *Relato da Ocorrência:*\n"${obs}"\n`;
+            }
+
+            msg += `\n🔗 *Link do Ativo:* ${window.location.origin}/ativo-qr.html?id=${a.id || ativoId}`;
+
+            fecharModalChamado();
+
+            // Formatar número do WhatsApp (remover caracteres especiais)
+            const cleanPhone = wpDestino.replace(/\D/g, '');
+            const encodedText = encodeURIComponent(msg);
+            const waUrl = `https://wa.me/${cleanPhone}?text=${encodedText}`;
+
+            window.open(waUrl, '_blank');
+        }
+
+        // ── Visualizador de Imagens (Zoom) ──
+        function abrirViewer(url) {
+            document.getElementById('viewer-img').src = url;
+            document.getElementById('image-viewer').classList.add('active');
+        }
+
+        function fecharViewer(event) {
+            if (event.target.id === 'image-viewer' || event.target.className === 'btn-close-viewer') {
+                document.getElementById('image-viewer').classList.remove('active');
+            }
+        }
+    </script>
+</body>
+</html>
+

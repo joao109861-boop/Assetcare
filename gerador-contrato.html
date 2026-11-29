@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'index.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare — Gerador de Contrato</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        /* ─── Layout split dedicado ─── */
+        html, body { height: 100%; overflow: hidden; }
+
+        .gerador-wrap {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            height: calc(100vh - 70px); /* desconta navbar */
+            overflow: hidden;
+        }
+
+        /* ─── PAINEL ESQUERDO ─── */
+        .panel-config {
+            background: #fff;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .panel-config-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+        }
+        .panel-config-body::-webkit-scrollbar { width: 4px; }
+        .panel-config-body::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 99px; }
+
+        .panel-config-footer {
+            padding: 14px 16px;
+            border-top: 1px solid var(--border-color);
+            background: #fafafa;
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        /* ─── Accordion Sections ─── */
+        .acc-section { border-bottom: 1px solid var(--border-color); }
+        .acc-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 13px 16px;
+            cursor: pointer;
+            user-select: none;
+            background: #f4f6f8;
+            transition: background 0.15s;
+        }
+        .acc-header:hover { background: #edf1f6; }
+        .acc-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .acc-badge {
+            background: var(--primary-color);
+            color: #fff;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 99px;
+        }
+        .acc-badge.green { background: #10b981; }
+        .acc-chevron {
+            font-size: 11px;
+            color: var(--text-muted);
+            transition: transform 0.2s;
+        }
+        .acc-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; }
+        .acc-section.closed .acc-body { display: none; }
+        .acc-section.closed .acc-chevron { transform: rotate(-90deg); }
+
+        /* ─── Form helpers ─── */
+        .fg { display: flex; flex-direction: column; gap: 4px; }
+        .fg label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+        .fg .form-control { font-size: 13px; padding: 7px 11px; }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .row-3 { display: grid; grid-template-columns: 1fr 1fr 80px; gap: 10px; }
+        .section-sub { font-size: 11px; font-weight: 700; color: var(--primary-color); text-transform: uppercase; letter-spacing: 0.5px; padding-bottom: 2px; border-bottom: 1px solid var(--border-color); margin-bottom: 2px; }
+
+        /* ─── Ativo items ─── */
+        .ativo-list { display: flex; flex-direction: column; gap: 7px; }
+        .ativo-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            padding: 9px 12px;
+            border: 1.5px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all 0.15s;
+            background: #fafafa;
+        }
+        .ativo-item:hover { border-color: var(--primary-color); background: #f0f5fb; }
+        .ativo-item.sel { border-color: var(--primary-color); background: #eaf0fb; }
+        .ativo-item input[type=checkbox] { margin-top: 2px; accent-color: var(--primary-color); width: 15px; height: 15px; flex-shrink: 0; }
+        .ativo-info { flex: 1; min-width: 0; }
+        .ativo-name { font-size: 12px; font-weight: 700; color: var(--text-main); }
+        .ativo-detail { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+        .ativo-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+        .chip { font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 99px; }
+        .chip-plc    { background: #dbeafe; color: #1d4ed8; }
+        .chip-cartao { background: #ede9fe; color: #6d28d9; }
+        .chip-motor  { background: #d1fae5; color: #065f46; }
+        .chip-inv    { background: #fef3c7; color: #92400e; }
+        .chip-iface  { background: #fce7f3; color: #9d174d; }
+        .chip-crit-alta  { background: #fee2e2; color: #b91c1c; }
+        .chip-crit-media { background: #fff7ed; color: #c2410c; }
+        .chip-crit-baixa { background: #d1fae5; color: #065f46; }
+        .chip-coberto    { background: #dcfce7; color: #166534; }
+        .chip-descoberto { background: #fee2e2; color: #991b1b; }
+
+        /* ─── Config ativo (cláusula 4.1) ─── */
+        .cfg-block { border: 1.5px solid var(--border-color); border-radius: var(--radius-sm); overflow: hidden; }
+        .cfg-block-header { background: var(--primary-color); color: white; padding: 7px 12px; font-size: 11px; font-weight: 700; }
+        .cfg-block-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; background: #fafafa; }
+        .rg-label { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 3px; }
+        .rg-opts { display: flex; flex-direction: column; gap: 3px; }
+        .rg-opt { display: flex; align-items: flex-start; gap: 6px; font-size: 11px; color: var(--text-main); cursor: pointer; line-height: 1.4; }
+        .rg-opt input[type=radio] { accent-color: var(--primary-color); margin-top: 2px; flex-shrink: 0; }
+
+        /* ─── Anexo I ─── */
+        .anexo-block { background: #f4f6f8; border: 1.5px solid var(--border-color); border-radius: var(--radius-sm); padding: 9px 12px; display: flex; flex-direction: column; gap: 8px; }
+        .anexo-block-title { font-size: 11px; font-weight: 700; color: var(--primary-color); }
+
+        /* ─── PAINEL DIREITO — Preview ─── */
+        .panel-preview {
+            background: #5a6376;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 24px 40px;
+        }
+        .panel-preview::-webkit-scrollbar { width: 6px; }
+        .panel-preview::-webkit-scrollbar-thumb { background: #9ca3af; border-radius: 99px; }
+
+        /* ─── A4 Document ─── */
+        .doc-a4 {
+            background: #fff;
+            width: 794px;
+            min-height: 1123px;
+            padding: 60pt 65pt 60pt 65pt;
+            box-shadow: 0 8px 40px rgba(0,0,0,.45);
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 10.5pt;
+            color: #1a1a1a;
+            line-height: 1.4;
+        }
+        .doc-a4 h1 {
+            color: #0f2d52;
+            font-size: 14pt;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 20pt;
+            line-height: 1.3;
+        }
+        .doc-a4 h2 {
+            color: #1a4473;
+            font-size: 11pt;
+            font-weight: 700;
+            margin: 16pt 0 8pt;
+        }
+        .doc-a4 hr { border: none; border-top: 1.5px solid #c2c9d6; margin-bottom: 10pt; }
+        .doc-a4 p { margin-bottom: 7pt; text-align: justify; }
+        .doc-a4 ul { margin-left: 16pt; margin-bottom: 9pt; }
+        .doc-a4 li { margin-bottom: 3pt; }
+
+        /* Highlight fields */
+        .df {
+            background: #fffbeb;
+            border-bottom: 1.5px dashed #f59e0b;
+            color: #92400e;
+            font-weight: 700;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+        .df.empty {
+            background: #fef2f2;
+            border-bottom-color: #ef4444;
+            color: #dc2626;
+        }
+
+        /* Tabela 4.1 */
+        .tbl41 {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 8.5pt;
+            margin-bottom: 10pt;
+        }
+        .tbl41 th {
+            background: #f0f4f8;
+            color: #0f2d52;
+            font-weight: 700;
+            padding: 5pt 6pt;
+            border: 1pt solid #c2c9d6;
+            text-align: left;
+        }
+        .tbl41 td {
+            padding: 5pt 6pt;
+            border: 1pt solid #c2c9d6;
+            vertical-align: top;
+            font-size: 8pt;
+        }
+        .tbl41 tr:nth-child(even) td { background: #f8fafc; }
+
+        /* Annexo I */
+        .tbl-anexo {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 8.5pt;
+            margin-bottom: 10pt;
+        }
+        .tbl-anexo th {
+            background: #f0f4f8;
+            color: #0f2d52;
+            font-weight: 700;
+            padding: 5pt 6pt;
+            border: 1pt solid #c2c9d6;
+        }
+        .tbl-anexo td {
+            padding: 5pt 6pt;
+            border: 1pt solid #c2c9d6;
+            vertical-align: middle;
+        }
+        .tbl-anexo tr:nth-child(even) td { background: #f8fafc; }
+
+        /* SLA Table */
+        .tbl-sla { border-collapse: collapse; width: 100%; font-size: 8.5pt; margin-bottom: 10pt; }
+        .tbl-sla th { background: #f0f4f8; color: #0f2d52; font-weight: 700; padding: 5pt 6pt; border: 1pt solid #c2c9d6; }
+        .tbl-sla td { padding: 5pt 6pt; border: 1pt solid #c2c9d6; }
+        .tbl-sla tr:nth-child(even) td { background: #f8fafc; }
+
+        /* Formula box */
+        .formula-box {
+            background: #f0f4f8;
+            border-left: 3pt solid #0f2d52;
+            padding: 5pt 9pt;
+            margin: 5pt 0;
+            font-weight: 700;
+            font-size: 8.5pt;
+        }
+
+        /* Assinaturas */
+        .sig-wrap { display: flex; gap: 0; margin-top: 24pt; }
+        .sig-col { flex: 1; text-align: center; padding: 0 20pt; }
+        .sig-line { border-top: 1pt solid #1a1a1a; margin-bottom: 5pt; }
+        .sig-name { font-weight: 700; font-size: 9.5pt; }
+        .sig-role { font-size: 8.5pt; color: #666; }
+
+        /* Empty preview state */
+        .preview-empty { text-align: center; padding: 60pt 20pt; color: #9ca3af; }
+        .preview-empty svg { width: 52px; height: 52px; margin-bottom: 12px; opacity: 0.35; }
+        .preview-empty p { font-size: 14pt; font-weight: 600; font-family: 'Montserrat', sans-serif; }
+        .preview-empty small { font-size: 10pt; }
+
+        /* ─── Print ─── */
+        @media print {
+            html, body { height: auto; overflow: visible; }
+            .navbar, .panel-config, .print-hide { display: none !important; }
+            .gerador-wrap { display: block; height: auto; }
+            .panel-preview { background: white; padding: 0; overflow: visible; }
+            .doc-a4 { box-shadow: none; width: 100%; padding: 18mm 18mm; }
+            .df { background: none !important; border-bottom: none !important; color: inherit !important; font-weight: inherit !important; }
+        }
+
+        /* Btn full */
+        .btn-full { width: 100%; justify-content: center; border-radius: var(--radius-sm); }
+        .btn-sm-s { padding: 7px 14px; font-size: 12px; border-radius: var(--radius-sm); }
+
+        /* Note box */
+        .note-box { background: #f0f5ff; border: 1px solid #c7d7f8; border-radius: var(--radius-sm); padding: 8px 12px; font-size: 11px; color: #3b4a6b; }
+    </style>
+</head>
+<body>
+
+<!-- ═══════════════════════ NAVBAR PADRÃO ═══════════════════════ -->
+<header class="navbar">
+    <div class="container navbar-content">
+        <div class="logo">
+            <a href="home.html" style="text-decoration:none;display:flex;align-items:center;">
+                <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height:38px;width:auto;">
+            </a>
+        </div>
+        <nav class="nav-links">
+            <script>
+                (function(){
+                    const uData = sessionStorage.getItem('assetcare_user');
+                    if (uData) {
+                        const u = JSON.parse(uData);
+                        document.currentScript.insertAdjacentHTML('beforebegin', `
+                            <span style="font-size:14px;font-weight:600;color:var(--text-main);margin-right:16px;">Olá, ${u.nome}</span>
+                            <a href="${u.nivel_acesso==='Administrador'?'dashboard-admin.html':'dashboard-cliente.html'}" class="btn btn-primary" style="padding:6px 16px;border-radius:50px;color:white;display:flex;align-items:center;justify-content:center;text-decoration:none;margin-right:8px;font-size:13px;">Painel</a>
+                        `);
+                    }
+                })();
+            </script>
+            <button id="btn-voltar" class="btn btn-outline print-hide" style="padding:6px 14px;font-size:12px;cursor:pointer;border-radius:50px;">← Voltar</button>
+            <button id="btn-salvar-topo" class="btn print-hide" style="padding:6px 16px;font-size:12px;border-radius:50px;background:#10b981;color:white;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:none;">💾 Salvar Rascunho</button>
+            <button id="btn-emitir-topo" class="btn print-hide" style="padding:6px 16px;font-size:12px;border-radius:50px;background:#0ea5e9;color:white;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:none;">🚀 Emitir Proposta</button>
+            <button class="btn btn-warning print-hide" id="btn-print" style="padding:6px 14px;font-size:12px;border-radius:50px;cursor:pointer;">🖨️ Imprimir / PDF</button>
+        </nav>
+    </div>
+</header>
+
+<!-- ═══════════════════════ GERADOR SPLIT ═══════════════════════ -->
+<div class="gerador-wrap">
+
+    <!-- ══ PAINEL CONFIG (ESQUERDA) ══ -->
+    <aside class="panel-config print-hide">
+        <div class="panel-config-body" id="config-body">
+
+            <!-- Cabeçalho do painel -->
+            <div style="padding:14px 16px;border-bottom:1px solid var(--border-color);background:#002855;">
+                <div style="font-size:13px;font-weight:700;color:#fff;">📄 Gerador de Contrato ASSETCARE</div>
+                <div style="font-size:11px;color:rgba(255,255,255,0.7);margin-top:2px;" id="panel-subtitle">Carregando cliente...</div>
+            </div>
+
+            <!-- ── 1. ATIVOS ── -->
+            <div class="acc-section" id="sec-ativos">
+                <div class="acc-header" onclick="toggleAcc('sec-ativos')">
+                    <div class="acc-title">
+                        1️⃣ Selecionar Ativos
+                        <span class="acc-badge green" id="badge-sel">0</span>
+                    </div>
+                    <span class="acc-chevron">▼</span>
+                </div>
+                <div class="acc-body">
+                    <div class="note-box">Selecione os ativos que entrarão no contrato. Inclui cobertos e descobertos.</div>
+                    <div class="ativo-list" id="ativo-list">
+                        <div style="text-align:center;padding:20px;color:var(--text-muted);font-size:12px;">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:block;margin:0 auto 8px;opacity:.4"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+                            Carregando ativos...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── 2. MATRIZ 4.1 ── -->
+            <div class="acc-section closed" id="sec-matriz">
+                <div class="acc-header" onclick="toggleAcc('sec-matriz')">
+                    <div class="acc-title">2️⃣ Matriz Operacional <span style="font-size:10px;font-weight:400;color:var(--text-muted)">(Cláusula 4.1)</span></div>
+                    <span class="acc-chevron">▼</span>
+                </div>
+                <div class="acc-body" id="matriz-body">
+                    <div style="font-size:12px;color:var(--text-muted);">Selecione ativos na etapa 1 para configurar aqui.</div>
+                </div>
+            </div>
+
+            <!-- ── 3. DADOS DO CONTRATO ── -->
+            <div class="acc-section" id="sec-dados">
+                <div class="acc-header" onclick="toggleAcc('sec-dados')">
+                    <div class="acc-title">3️⃣ Dados do Contrato</div>
+                    <span class="acc-chevron">▼</span>
+                </div>
+                <div class="acc-body">
+                    <div class="row-2">
+                        <div class="fg">
+                            <label>Vigência (meses)</label>
+                            <select class="form-control" id="f-vigencia" onchange="render()">
+                                <option value="12">12 meses</option>
+                                <option value="24" selected>24 meses</option>
+                                <option value="36">36 meses</option>
+                                <option value="48">48 meses</option>
+                                <option value="60">60 meses</option>
+                            </select>
+                        </div>
+                        <div class="fg">
+                            <label>Análise (dias úteis)</label>
+                            <input type="number" class="form-control" id="f-prazo" value="5" min="1" oninput="render()">
+                        </div>
+                    </div>
+                    <div class="row-3">
+                        <div class="fg">
+                            <label>Moeda</label>
+                            <select class="form-control" id="f-moeda" onchange="render()">
+                                <option value="USD">USD</option>
+                                <option value="PYG">PYG</option>
+                                <option value="BRL">BRL</option>
+                            </select>
+                        </div>
+                        <div class="fg">
+                            <label>Valor Mensal</label>
+                            <input type="number" class="form-control" id="f-valor" placeholder="0.00" min="0" step="0.01" oninput="render()">
+                        </div>
+                        <div class="fg">
+                            <label>Dia Venc.</label>
+                            <input type="number" class="form-control" id="f-dia-venc" value="10" min="1" max="28" oninput="render()">
+                        </div>
+                    </div>
+                    <div class="row-2">
+                        <div class="fg">
+                            <label>Data Assinatura</label>
+                            <input type="date" class="form-control" id="f-data" oninput="render()">
+                        </div>
+                        <div class="fg">
+                            <label>Local de Assinatura</label>
+                            <input type="text" class="form-control" id="f-local" placeholder="Ex: Villa Elisa, Paraguay" oninput="render()">
+                        </div>
+                    </div>
+
+                    <!-- SLA / Tempo de Resposta (Cláusula 6ª) -->
+                    <div class="fg" style="margin-top:8px;">
+                        <label>Tempo de Resposta / SLA (Cláusula 6ª)</label>
+                        <select class="form-control" id="f-sla-nivel" onchange="render()">
+                            <option value="TODOS" selected>Todos os Níveis (Crítico, Prioritário, Padrão, Normal)</option>
+                            <option value="Crítico">Crítico (2 a 4 horas)</option>
+                            <option value="Prioritário">Prioritário (8 a 12 horas)</option>
+                            <option value="Padrão">Padrão (24 a 48 horas)</option>
+                            <option value="Normal">Normal (72 a 120 horas)</option>
+                        </select>
+                    </div>
+                    <div id="sla-viabilidade-info" style="font-size:11px; margin-top:6px; padding:8px 10px; border-radius:6px; display:none;"></div>
+                </div>
+            </div>
+
+            <!-- ── 4. PARTES ── -->
+            <div class="acc-section closed" id="sec-partes">
+                <div class="acc-header" onclick="toggleAcc('sec-partes')">
+                    <div class="acc-title">4️⃣ Partes Contratantes</div>
+                    <span class="acc-chevron">▼</span>
+                </div>
+                <div class="acc-body">
+                    <div class="section-sub">CONTRATADA — IHTECH PARAGUAY E.A.S.</div>
+                    <div class="fg">
+                        <label>RUC IHTECH</label>
+                        <input type="text" class="form-control" id="f-ihtech-ruc" value="80153845-9" oninput="render()">
+                    </div>
+                    <div class="fg">
+                        <label>Endereço IHTECH</label>
+                        <input type="text" class="form-control" id="f-ihtech-end" value="Calle Francisco Paredes casi Tuyuti, Villa Elisa/Paraguay" oninput="render()">
+                    </div>
+                    <div class="fg">
+                        <label>Representante Legal IHTECH</label>
+                        <input type="text" class="form-control" id="f-ihtech-rep" oninput="render()">
+                    </div>
+                    <div class="fg">
+                        <label>CI / Passaporte IHTECH</label>
+                        <input type="text" class="form-control" id="f-ihtech-doc" placeholder="Nº do documento" oninput="render()">
+                    </div>
+                    <hr style="border:none;border-top:1px solid var(--border-color);">
+                    <div class="section-sub">CONTRATANTE — CLIENTE</div>
+                    <div class="fg">
+                        <label>Razão Social</label>
+                        <input type="text" class="form-control" id="f-cli-nome" oninput="render()">
+                    </div>
+                    <div class="fg">
+                        <label>RUC / Documento</label>
+                        <input type="text" class="form-control" id="f-cli-ruc" oninput="render()">
+                    </div>
+                    <div class="fg">
+                        <label>Endereço da Planta</label>
+                        <input type="text" class="form-control" id="f-cli-end" oninput="render()">
+                    </div>
+                    <div class="fg">
+                        <label>Representante Legal</label>
+                        <input type="text" class="form-control" id="f-cli-rep" oninput="render()">
+                    </div>
+                    <div class="fg">
+                        <label>CI / CPF Representante</label>
+                        <input type="text" class="form-control" id="f-cli-doc" placeholder="Nº do documento" oninput="render()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── 5. ANEXO I ── -->
+            <div class="acc-section closed" id="sec-anexo">
+                <div class="acc-header" onclick="toggleAcc('sec-anexo')">
+                    <div class="acc-title">5️⃣ Anexo I — Valores de Reposição</div>
+                    <span class="acc-chevron">▼</span>
+                </div>
+                <div class="acc-body" id="anexo-body">
+                    <div style="font-size:12px;color:var(--text-muted);">Selecione ativos na etapa 1 para preencher o Anexo I.</div>
+                </div>
+            </div>
+
+        </div><!-- /config-body -->
+
+        <!-- Footer buttons -->
+        <div class="panel-config-footer" style="display:flex; flex-direction:column; gap:8px;">
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                <button class="btn btn-sm-s" id="btn-salvar" style="background:#10b981; color:white; font-weight:700; border-radius:6px; cursor:pointer; border:none; display:inline-flex; align-items:center; justify-content:center; gap:6px;">💾 Salvar</button>
+                <button class="btn btn-sm-s" id="btn-emitir" style="background:#0ea5e9; color:white; font-weight:700; border-radius:6px; cursor:pointer; border:none; display:inline-flex; align-items:center; justify-content:center; gap:6px;">🚀 Emitir</button>
+            </div>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+                <button class="btn btn-outline btn-sm-s" id="btn-fullscreen" style="font-weight:600; border-radius:6px; cursor:pointer;">👁 Tela Cheia</button>
+                <button class="btn btn-warning btn-sm-s" id="btn-print-lateral" style="font-weight:600; border-radius:6px; cursor:pointer;">🖨️ Imprimir</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ══ PAINEL PREVIEW (DIREITA) ══ -->
+    <div class="panel-preview" id="panel-preview">
+        <div class="doc-a4" id="doc-preview">
+            <div class="preview-empty">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <p>O contrato aparecerá aqui</p>
+                <small>Selecione ativos e preencha os dados à esquerda</small>
+            </div>
+        </div>
+    </div>
+</div><!-- /gerador-wrap -->
+
+<!-- ═══════════════════════ JAVASCRIPT ═══════════════════════ -->
+<script>
+const API = '';
+const params = new URLSearchParams(location.search);
+let idContrato = params.get('id_contrato') ? parseInt(params.get('id_contrato')) : null;
+let idCliente = params.get('id_cliente') ? parseInt(params.get('id_cliente')) : null;
+let nomeParam = decodeURIComponent(params.get('nome') || '');
+let statusContrato = 'Em Simulação';
+let codigoContratoAtual = '';
+
+let clienteData  = {};
+let todosAtivos  = [];     // todos os ativos instalados
+let selecionados = new Set();
+let configs      = {};     // id_instalado → opções da cláusula 4.1
+let anexos       = {};     // id_instalado → { valor_base, mensalidade, desagio }
+let ativosVinculadosContrato = [];
+
+// ─── INIT ───
+document.addEventListener('DOMContentLoaded', async () => {
+    // Usuário logado
+    const u = JSON.parse(sessionStorage.getItem('assetcare_user') || '{}');
+    if (document.getElementById('f-ihtech-rep')) {
+        document.getElementById('f-ihtech-rep').value = u.nome || '';
+    }
+
+    // Data padrão = hoje
+    document.getElementById('f-data').value = new Date().toISOString().split('T')[0];
+
+    // Voltar
+    document.getElementById('btn-voltar').onclick = () => {
+        history.back();
+    };
+
+    // Imprimir
+    document.getElementById('btn-print').onclick = () => window.print();
+    const btnPrintLat = document.getElementById('btn-print-lateral');
+    if (btnPrintLat) btnPrintLat.onclick = () => window.print();
+
+    // Fullscreen
+    document.getElementById('btn-fullscreen').onclick = abrirFullscreen;
+
+    // Ações de Salvar e Emitir
+    document.getElementById('btn-salvar').onclick = () => salvarContrato('Em Simulação');
+    document.getElementById('btn-salvar-topo').onclick = () => salvarContrato('Em Simulação');
+    document.getElementById('btn-emitir').onclick = emitirContrato;
+    document.getElementById('btn-emitir-topo').onclick = emitirContrato;
+
+    if (idContrato) {
+        await carregarContratoExistente();
+    }
+
+    if (!idCliente) {
+        document.getElementById('ativo-list').innerHTML = '<div style="color:#dc2626;font-size:12px;padding:10px">ID do cliente não encontrado na URL.</div>';
+        return;
+    }
+
+    await Promise.all([carregarCliente(), carregarAtivos()]);
+
+    if (idContrato && ativosVinculadosContrato.length > 0) {
+        aplicarAtivosContratoExistente();
+    }
+
+    atualizarHeaderContrato();
+    render();
+});
+
+function atualizarHeaderContrato() {
+    const subtitulo = document.getElementById('panel-subtitle');
+    const cliNome = nomeParam || (clienteData && clienteData.nome_empresa) || 'Cliente';
+    if (codigoContratoAtual) {
+        const bgCor = statusContrato === 'Ativo' ? '#10B981' : (statusContrato === 'Solicitado' ? '#0284c7' : '#64748b');
+        subtitulo.innerHTML = `<span>${cliNome}</span> · <b style="color:#60a5fa">${codigoContratoAtual}</b> <span style="background:${bgCor};color:#fff;padding:2px 7px;border-radius:10px;font-size:10px;margin-left:4px;font-weight:700;">${statusContrato}</span>`;
+    } else {
+        subtitulo.textContent = `Cliente: ${cliNome}`;
+    }
+}
+
+async function carregarContratoExistente() {
+    if (!idContrato) return;
+    try {
+        const r = await fetch(`${API}/api/contratos/${idContrato}`);
+        if (!r.ok) return;
+        const contrato = await r.json();
+
+        if (!idCliente && contrato.id_cliente) idCliente = contrato.id_cliente;
+        if (!nomeParam && contrato.nome_empresa) nomeParam = `${contrato.nome_empresa} ${contrato.unidade ? '- ' + contrato.unidade : ''}`;
+        codigoContratoAtual = contrato.codigo_contrato || '';
+        statusContrato = contrato.status || 'Em Simulação';
+
+        if (contrato.duracao_meses) document.getElementById('f-vigencia').value = contrato.duracao_meses;
+        if (contrato.moeda) document.getElementById('f-moeda').value = contrato.moeda;
+        if (contrato.valor_mensal) document.getElementById('f-valor').value = contrato.valor_mensal;
+        if (contrato.dia_venc) document.getElementById('f-dia-venc').value = contrato.dia_venc;
+        if (contrato.prazo_analise) document.getElementById('f-prazo').value = contrato.prazo_analise;
+        if (contrato.data_inicio) document.getElementById('f-data').value = contrato.data_inicio;
+
+        if (contrato.dados_json) {
+            try {
+                const parsed = typeof contrato.dados_json === 'string' ? JSON.parse(contrato.dados_json) : contrato.dados_json;
+                if (parsed.configs) configs = parsed.configs;
+                if (parsed.anexos) anexos = parsed.anexos;
+                if (parsed.local) document.getElementById('f-local').value = parsed.local;
+                if (parsed.slaNivel) document.getElementById('f-sla-nivel').value = parsed.slaNivel;
+                if (parsed.partes) {
+                    const p = parsed.partes;
+                    if (p.ihtechRuc) document.getElementById('f-ihtech-ruc').value = p.ihtechRuc;
+                    if (p.ihtechEnd) document.getElementById('f-ihtech-end').value = p.ihtechEnd;
+                    if (p.ihtechRep) document.getElementById('f-ihtech-rep').value = p.ihtechRep;
+                    if (p.ihtechDoc) document.getElementById('f-ihtech-doc').value = p.ihtechDoc;
+                    if (p.cliNome) document.getElementById('f-cli-nome').value = p.cliNome;
+                    if (p.cliRuc) document.getElementById('f-cli-ruc').value = p.cliRuc;
+                    if (p.cliEnd) document.getElementById('f-cli-end').value = p.cliEnd;
+                    if (p.cliRep) document.getElementById('f-cli-rep').value = p.cliRep;
+                    if (p.cliDoc) document.getElementById('f-cli-doc').value = p.cliDoc;
+                }
+            } catch(e) {
+                console.warn('Erro ao decodificar dados_json:', e);
+            }
+        }
+
+        const rAtivos = await fetch(`${API}/api/ativos-contrato?id_contrato=${idContrato}`);
+        if (rAtivos.ok) {
+            ativosVinculadosContrato = await rAtivos.json();
+        }
+    } catch(err) {
+        console.error('Erro ao carregar contrato existente:', err);
+    }
+}
+
+function aplicarAtivosContratoExistente() {
+    ativosVinculadosContrato.forEach(v => {
+        let match = null;
+        if (v.id_instalado) {
+            match = todosAtivos.find(a => a.id_instalado === v.id_instalado);
+        }
+        if (!match && v.tag) {
+            match = todosAtivos.find(a => (a.tag && a.tag === v.tag) || (a.order_number && a.order_number === v.tag));
+        }
+        if (!match && v.modelo) {
+            match = todosAtivos.find(a => a.modelo === v.modelo || a.resumo === v.modelo);
+        }
+        if (match) {
+            selecionados.add(match.id_instalado);
+            if (!configs[match.id_instalado]) {
+                configs[match.id_instalado] = {
+                    tag: v.tag || '',
+                    destinacao: 'Retorna à planta após reparo',
+                    modalidade: v.modalidade || 'Sem Compra Adicional (Embutida na Parcela)',
+                    condicao: 'Usado / Revisado (Garantia ASSETCARE)',
+                    compat: 'Idêntico estrito (Mesmo Part Number)'
+                };
+            }
+            if (!anexos[match.id_instalado]) {
+                anexos[match.id_instalado] = {
+                    valor_base: v.valor_estimado ? String(v.valor_estimado) : '',
+                    mensalidade: v.mensalidade_bruta ? String(v.mensalidade_bruta) : '',
+                    desagio: '3,0'
+                };
+            }
+        }
+    });
+
+    renderAtivoList();
+    renderMatriz();
+    renderAnexo();
+    updateBadge();
+}
+
+async function emitirContrato() {
+    if (selecionados.size === 0) {
+        alert('Por favor, selecione ao menos 1 ativo antes de emitir a proposta.');
+        return;
+    }
+    const confirmEmitir = confirm("Deseja emitir esta proposta de contrato formalmente?\nO status será atualizado para 'Solicitado' e o documento será preparado para impressão/PDF.");
+    if (!confirmEmitir) return;
+
+    const ok = await salvarContrato('Solicitado', false);
+    if (ok) {
+        showToast('Proposta emitida com sucesso! Abrindo impressão/PDF...', 'success');
+        setTimeout(() => {
+            window.print();
+        }, 800);
+    }
+}
+
+async function salvarContrato(statusAlvo = 'Em Simulação', mostrarAlerta = true) {
+    if (selecionados.size === 0) {
+        alert('Por favor, selecione ao menos 1 ativo para salvar o contrato.');
+        return false;
+    }
+    if (!idCliente) {
+        alert('ID do cliente não identificado.');
+        return false;
+    }
+
+    const btnSalvar = document.getElementById('btn-salvar');
+    const btnSalvarTopo = document.getElementById('btn-salvar-topo');
+    if (btnSalvar) btnSalvar.disabled = true;
+    if (btnSalvarTopo) btnSalvarTopo.disabled = true;
+
+    try {
+        const listaAtivos = [];
+        let somaMensalidadeAnexos = 0;
+        selecionados.forEach(idInstalado => {
+            const a = todosAtivos.find(x => x.id_instalado === idInstalado);
+            if (!a) return;
+            const anexoItem = anexos[idInstalado] || {};
+            const cfg = configs[idInstalado] || {};
+            const mBruta = parseFloat(anexoItem.mensalidade) || 0;
+            somaMensalidadeAnexos += mBruta;
+            listaAtivos.push({
+                id_instalado: a.id_instalado,
+                tag: cfg.tag || a.tag || a.order_number || '',
+                descricao: a.resumo || a.descricao || `${a.fabricante} ${a.modelo || a.tipo}`,
+                fabricante: a.fabricante || '',
+                modelo: a.modelo || a.resumo || '',
+                tipo_ativo: a.grupo || 'PLC',
+                modalidade: cfg.modalidade || 'ESSENTIAL',
+                sla: document.getElementById('f-sla-nivel').value || 'PADRÃO',
+                preditivo: 'Não',
+                mensalidade_bruta: mBruta,
+                onboarding: 0,
+                valor_estimado: parseFloat(anexoItem.valor_base || a.valor_estimado) || 0
+            });
+        });
+
+        let vMensalInput = parseFloat(document.getElementById('f-valor').value);
+        if (isNaN(vMensalInput) || vMensalInput <= 0) {
+            vMensalInput = somaMensalidadeAnexos;
+        }
+
+        const dadosJson = {
+            configs,
+            anexos,
+            local: document.getElementById('f-local').value,
+            slaNivel: document.getElementById('f-sla-nivel').value,
+            partes: {
+                ihtechRuc: document.getElementById('f-ihtech-ruc').value,
+                ihtechEnd: document.getElementById('f-ihtech-end').value,
+                ihtechRep: document.getElementById('f-ihtech-rep').value,
+                ihtechDoc: document.getElementById('f-ihtech-doc').value,
+                cliNome: document.getElementById('f-cli-nome').value,
+                cliRuc: document.getElementById('f-cli-ruc').value,
+                cliEnd: document.getElementById('f-cli-end').value,
+                cliRep: document.getElementById('f-cli-rep').value,
+                cliDoc: document.getElementById('f-cli-doc').value
+            }
+        };
+
+        const payload = {
+            id_cliente: idCliente,
+            duracao_meses: parseInt(document.getElementById('f-vigencia').value) || 24,
+            valor_mensal: vMensalInput || 0,
+            moeda: document.getElementById('f-moeda').value || 'USD',
+            dia_venc: parseInt(document.getElementById('f-dia-venc').value) || 10,
+            prazo_analise: parseInt(document.getElementById('f-prazo').value) || 5,
+            data_inicio: document.getElementById('f-data').value,
+            status: statusAlvo,
+            dados_json: dadosJson,
+            ativos: listaAtivos
+        };
+
+        let res;
+        if (idContrato) {
+            res = await fetch(`${API}/api/contratos/${idContrato}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+        } else {
+            res = await fetch(`${API}/api/contratos`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+        }
+
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || `Erro HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+        if (data.id_contrato) idContrato = data.id_contrato;
+        if (data.codigo_contrato) codigoContratoAtual = data.codigo_contrato;
+        statusContrato = statusAlvo;
+
+        const newUrl = `gerador-contrato.html?id_contrato=${idContrato}&id_cliente=${idCliente}&nome=${encodeURIComponent(nomeParam)}`;
+        window.history.replaceState({}, '', newUrl);
+
+        atualizarHeaderContrato();
+
+        if (mostrarAlerta) {
+            showToast(`Contrato ${codigoContratoAtual || ''} salvo como "${statusContrato}" com sucesso!`, 'success');
+        }
+        return true;
+    } catch(err) {
+        console.error('Erro ao salvar contrato:', err);
+        alert('Erro ao salvar contrato: ' + err.message);
+        return false;
+    } finally {
+        if (btnSalvar) btnSalvar.disabled = false;
+        if (btnSalvarTopo) btnSalvarTopo.disabled = false;
+    }
+}
+
+function showToast(msg, type = 'success') {
+    let t = document.getElementById('live-toast');
+    if (!t) {
+        t = document.createElement('div');
+        t.id = 'live-toast';
+        t.style.position = 'fixed';
+        t.style.bottom = '24px';
+        t.style.right = '24px';
+        t.style.zIndex = '9999';
+        t.style.padding = '12px 20px';
+        t.style.borderRadius = '8px';
+        t.style.fontSize = '13px';
+        t.style.fontWeight = '600';
+        t.style.boxShadow = '0 10px 25px rgba(0,0,0,0.2)';
+        t.style.transition = 'all 0.3s ease';
+        t.style.display = 'flex';
+        t.style.alignItems = 'center';
+        t.style.gap = '8px';
+        document.body.appendChild(t);
+    }
+    t.style.background = type === 'success' ? '#10B981' : '#EF4444';
+    t.style.color = '#ffffff';
+    t.textContent = msg;
+    t.style.opacity = '1';
+    t.style.transform = 'translateY(0)';
+    setTimeout(() => {
+        t.style.opacity = '0';
+        t.style.transform = 'translateY(10px)';
+    }, 3500);
+}
+
+// ─── CLIENTE ───
+async function carregarCliente() {
+    try {
+        const r = await fetch(`${API}/api/clientes/${idCliente}`);
+        if (!r.ok) return;
+        clienteData = await r.json();
+        document.getElementById('f-cli-nome').value = clienteData.nome_empresa || '';
+        document.getElementById('f-cli-ruc').value  = clienteData.cnpj || '';
+        document.getElementById('f-cli-end').value  = clienteData.cidade_uf || '';
+        document.getElementById('f-cli-rep').value  = clienteData.contato_nome || '';
+        document.getElementById('f-local').value    = clienteData.cidade_uf || '';
+        render();
+    } catch(e) { console.error('Erro cliente:', e); }
+}
+
+// ─── ATIVOS ───
+async function carregarAtivos() {
+    const listEl = document.getElementById('ativo-list');
+    try {
+        const r = await fetch(`${API}/api/clientes/${idCliente}/ativos-instalados`);
+        if (!r.ok) throw new Error('API error ' + r.status);
+        const data = await r.json();
+        // Contrato exclusivo para PLC e CARTÃO (motores em contrato separado)
+        todosAtivos = data.filter(a => {
+            const g = (a.grupo || '').toUpperCase();
+            return g.includes('PLC') || g.includes('CART') || g.includes('CARTAO') || g.includes('CARTÃO') || g.includes('CLP');
+        });
+        renderAtivoList();
+    } catch(e) {
+        console.error('Erro ativos:', e);
+        listEl.innerHTML = `<div style="color:#dc2626;font-size:12px;padding:10px">Erro ao carregar ativos: ${e.message}</div>`;
+    }
+}
+
+// ─── CHIPS ───
+const chipGrupo = {
+    'PLC':'chip-plc','CARTÃO':'chip-cartao','CARTAO':'chip-cartao','Motor':'chip-motor',
+    'Inversor':'chip-inv','INTERFACE':'chip-iface','Softstarter':'chip-inv'
+};
+const chipCrit = {'Alta':'chip-crit-alta','Média':'chip-crit-media','Baixa':'chip-crit-baixa'};
+
+// ─── LISTA DE ATIVOS ───
+function renderAtivoList() {
+    const listEl = document.getElementById('ativo-list');
+    if (!todosAtivos.length) {
+        listEl.innerHTML = '<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:16px;">Nenhum ativo do tipo PLC ou CARTÃO cadastrado para este cliente.</div>';
+        return;
+    }
+
+    let html = `<div style="background:#fffbe0;border:1px solid #ffe58f;padding:8px 10px;border-radius:4px;font-size:11px;color:#856404;margin-bottom:8px;">
+        ⚠️ <b>Contrato de Eletrônicos:</b> Este gerador aceita exclusivamente ativos <b>PLC</b> e <b>Cartão</b>. Ativos do tipo Motor devem ser incluídos em contrato separado.
+    </div>`;
+
+    html += todosAtivos.map(a => {
+        const sel = selecionados.has(a.id_instalado);
+        const gc = chipGrupo[a.grupo] || 'chip-plc';
+        const cc = chipCrit[a.criticidade] || '';
+        const cobChip = a.coberto
+            ? '<span class="chip chip-coberto">Coberto</span>'
+            : '<span class="chip chip-descoberto">Descoberto</span>';
+        const valChip = a.valor_estimado ? `<span class="chip" style="background:#e0f2fe;color:#0369a1">${String(a.valor_estimado).replace('.',',')}</span>` : '';
+        return `
+        <label class="ativo-item${sel?' sel':''}" for="chk-${a.id_instalado}">
+            <input type="checkbox" id="chk-${a.id_instalado}" ${sel?'checked':''}
+                onchange="toggleAtivo(${a.id_instalado}, this.checked)" onclick="event.stopPropagation()">
+            <div class="ativo-info">
+                <div class="ativo-name">${a.fabricante || '—'} — ${a.resumo || a.tipo || a.grupo}</div>
+                <div class="ativo-detail">
+                    Qtd: <b>${a.quantidade}</b>
+                    ${a.order_number ? `| Order: ${a.order_number}` : ''}
+                    ${a.ativo_status ? `| ${a.ativo_status}` : ''}
+                </div>
+                <div class="ativo-chips">
+                    <span class="chip ${gc}">${a.grupo}</span>
+                    ${cc ? `<span class="chip ${cc}">${a.criticidade}</span>` : ''}
+                    ${cobChip}
+                    ${valChip}
+                </div>
+            </div>
+        </label>`;
+    }).join('');
+
+    listEl.innerHTML = html;
+}
+
+function toggleAtivo(id, checked) {
+    if (checked) {
+        selecionados.add(id);
+        if (!configs[id]) {
+            configs[id] = {
+                tag: '',
+                destinacao: 'Retorna à planta após reparo',
+                modalidade: 'Sem Compra Adicional (Embutida na Parcela)',
+                condicao: 'Usado / Revisado (Garantia ASSETCARE)',
+                compat: 'Idêntico estrito (Mesmo Part Number)'
+            };
+        }
+        const a = todosAtivos.find(x => x.id_instalado === id);
+        if (a && !anexos[id]) {
+            const v = String(a.valor_estimado || '').replace(',','.');
+            anexos[id] = { valor_base: v || '', mensalidade: '', desagio: '3,0' };
+        }
+        // Expande seções de config e anexo
+        document.getElementById('sec-matriz').classList.remove('closed');
+        document.getElementById('sec-anexo').classList.remove('closed');
+    } else {
+        selecionados.delete(id);
+    }
+
+    renderAtivoList();
+    renderMatriz();
+    renderAnexo();
+    updateBadge();
+    render();
+}
+
+function updateBadge() {
+    const b = document.getElementById('badge-sel');
+    b.textContent = selecionados.size;
+    b.className = 'acc-badge ' + (selecionados.size > 0 ? 'green' : '');
+}
+
+// ─── MATRIZ OPERACIONAL (painel) ───
+function renderMatriz() {
+    const body = document.getElementById('matriz-body');
+    const sels = todosAtivos.filter(a => selecionados.has(a.id_instalado));
+
+    if (!sels.length) {
+        body.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Selecione ativos na etapa 1 para configurar aqui.</div>';
+        return;
+    }
+
+    body.innerHTML = sels.map(a => {
+        const cfg = configs[a.id_instalado] || {};
+        const id  = a.id_instalado;
+        const nome = `${a.fabricante} — ${a.resumo || a.grupo}`;
+
+        const rg = (label, key, opts) => `
+            <div>
+                <div class="rg-label">${label}</div>
+                <div class="rg-opts">
+                    ${opts.map(o => `
+                    <label class="rg-opt">
+                        <input type="radio" name="${key}_${id}" value="${o}" ${cfg[key]===o?'checked':''}
+                            onchange="updateCfg(${id},'${key}',this.value)">
+                        <span>${o}</span>
+                    </label>`).join('')}
+                </div>
+            </div>`;
+
+        return `<div class="cfg-block">
+            <div class="cfg-block-header">📦 ${nome}</div>
+            <div class="cfg-block-body">
+                <div class="fg">
+                    <label>TAG / Identificação no Painel</label>
+                    <input type="text" class="form-control" value="${cfg.tag||''}" placeholder="Ex: Painel Linha 01"
+                        oninput="updateCfg(${id},'tag',this.value)" style="font-size:12px;padding:6px 10px;">
+                </div>
+                ${rg('Destinação do Ativo Danificado','destinacao',
+                    ['Retorna à planta após reparo','Não retorna (Retido / Negociado)'])}
+                ${rg('Modalidade de Substituição em Falha','modalidade',
+                    ['Compra c/ Deságio (Cláusulas 5.2/5.3)','Sem Compra Adicional (Embutida na Parcela)'])}
+                ${rg('Condição do Hardware de Reserva','condicao',
+                    ['Novo (Lacrado/Sem uso)','Usado / Revisado (Garantia ASSETCARE)'])}
+                ${rg('Tolerância de Compatibilidade Emergencial','compat',
+                    ['Idêntico estrito (Mesmo Part Number)','Compatível funcional aceito (Adaptação inclusa p/ não parar)'])}
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function updateCfg(id, key, val) {
+    if (!configs[id]) configs[id] = {};
+    configs[id][key] = val;
+    render();
+}
+
+// ─── ANEXO I (painel) ───
+function renderAnexo() {
+    const body = document.getElementById('anexo-body');
+    const sels = todosAtivos.filter(a => selecionados.has(a.id_instalado));
+
+    if (!sels.length) {
+        body.innerHTML = '<div style="font-size:12px;color:var(--text-muted);">Selecione ativos na etapa 1 para preencher o Anexo I.</div>';
+        return;
+    }
+
+    const moeda = document.getElementById('f-moeda')?.value || 'USD';
+
+    body.innerHTML = sels.map((a, i) => {
+        const d  = anexos[a.id_instalado] || {};
+        const id = a.id_instalado;
+        const nome = `${a.fabricante} — ${a.resumo || a.grupo}`;
+        return `<div class="anexo-block">
+            <div class="anexo-block-title">${String(i+1).padStart(2,'0')}. ${nome}</div>
+            <div class="row-3" style="grid-template-columns:1fr 1fr 70px;">
+                <div class="fg">
+                    <label>Valor Base Repos. (${moeda})</label>
+                    <input type="number" class="form-control" value="${d.valor_base||''}" placeholder="0,00"
+                        oninput="updateAnexo(${id},'valor_base',this.value)" style="font-size:12px;padding:6px 10px;">
+                </div>
+                <div class="fg">
+                    <label>Mensalidade (${moeda})</label>
+                    <input type="number" class="form-control" value="${d.mensalidade||''}" placeholder="0,00"
+                        oninput="updateAnexo(${id},'mensalidade',this.value)" style="font-size:12px;padding:6px 10px;">
+                </div>
+                <div class="fg">
+                    <label>Deságio %</label>
+                    <input type="text" class="form-control" value="${d.desagio||'3,0'}"
+                        oninput="updateAnexo(${id},'desagio',this.value)" style="font-size:12px;padding:6px 10px;">
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function updateAnexo(id, key, val) {
+    if (!anexos[id]) anexos[id] = {};
+    anexos[id][key] = val;
+    render();
+}
+
+// ─── TOGGLE ACCORDION ───
+function toggleAcc(id) {
+    document.getElementById(id).classList.toggle('closed');
+}
+
+// ─── HELPERS ───
+function fld(val, placeholder) {
+    const v = String(val || '').trim();
+    if (!v) return `<span class="df empty">${placeholder || '_______________'}</span>`;
+    return `<span class="df">${v}</span>`;
+}
+
+function fmtDate(str) {
+    if (!str) return null;
+    try {
+        return new Date(str + 'T12:00:00').toLocaleDateString('pt-BR', { day:'2-digit', month:'long', year:'numeric' });
+    } catch(e) { return str; }
+}
+
+function vigTexto(v) {
+    const m = { '12':'12 (doze) meses','24':'24 (vinte e quatro) meses','36':'36 (trinta e seis) meses','48':'48 (quarenta e oito) meses','60':'60 (sessenta) meses' };
+    return m[v] || `${v} meses`;
+}
+
+// ─── RENDER CONTRATO ───
+function render() {
+    const moeda    = document.getElementById('f-moeda')?.value || 'USD';
+    const valor    = document.getElementById('f-valor')?.value || '';
+    const diaVenc  = document.getElementById('f-dia-venc')?.value || '';
+    const vigencia = document.getElementById('f-vigencia')?.value || '24';
+    const prazo    = document.getElementById('f-prazo')?.value || 'X';
+    const dataAss  = document.getElementById('f-data')?.value || '';
+    const local    = document.getElementById('f-local')?.value || '';
+
+    const slaNivel = document.getElementById('f-sla-nivel')?.value || 'TODOS';
+
+    // Verificação de Viabilidade Logística do SLA baseada na localização da Unidade
+    const tempoViagem = parseFloat(clienteData.tempo_viagem_horas) || 0;
+    const slaInfoEl = document.getElementById('sla-viabilidade-info');
+    if (slaInfoEl && tempoViagem > 0) {
+        slaInfoEl.style.display = 'block';
+        if (tempoViagem > 4.0) {
+            // SLA Crítico (2-4h) é inviabilizado
+            slaInfoEl.style.background = '#fef2f2';
+            slaInfoEl.style.color = '#991b1b';
+            slaInfoEl.style.border = '1px solid #fca5a5';
+            slaInfoEl.innerHTML = `⚠️ <b>Inviabilidade Logística:</b> Tempo de viagem é de <b>${tempoViagem}h</b>.<br>Chamados com <b>SLA Crítico (2-4h)</b> estão fisicamente inviabilizados para a unidade <b>${clienteData.cidade_uf || ''}</b>.`;
+        } else if (tempoViagem > 2.0) {
+            slaInfoEl.style.background = '#fffbeb';
+            slaInfoEl.style.color = '#92400e';
+            slaInfoEl.style.border = '1px solid #fcd34d';
+            slaInfoEl.innerHTML = `⚡ <b>Atenção:</b> Tempo de viagem de <b>${tempoViagem}h</b> para a unidade. Requer logística acelerada para cumprir SLA Crítico.`;
+        } else {
+            slaInfoEl.style.background = '#f0fdf4';
+            slaInfoEl.style.color = '#166534';
+            slaInfoEl.style.border = '1px solid #bbf7d0';
+            slaInfoEl.innerHTML = `✓ <b>SLA Viável:</b> Tempo de viagem é de <b>${tempoViagem}h</b> (compatível com todos os níveis).`;
+        }
+    }
+
+    const ihtechRuc = document.getElementById('f-ihtech-ruc')?.value || '';
+    const ihtechEnd = document.getElementById('f-ihtech-end')?.value || '';
+    const ihtechRep = document.getElementById('f-ihtech-rep')?.value || '';
+    const ihtechDoc = document.getElementById('f-ihtech-doc')?.value || '';
+
+    const cliNome = document.getElementById('f-cli-nome')?.value || '';
+    const cliRuc  = document.getElementById('f-cli-ruc')?.value || '';
+    const cliEnd  = document.getElementById('f-cli-end')?.value || '';
+    const cliRep  = document.getElementById('f-cli-rep')?.value || '';
+    const cliDoc  = document.getElementById('f-cli-doc')?.value || '';
+
+    const sels = todosAtivos.filter(a => selecionados.has(a.id_instalado));
+
+    // Objeto / grupos
+    const grupos = [...new Set(sels.map(a => a.grupo))];
+    const gruposTexto = grupos.length
+        ? grupos.join(', ')
+        : 'Controladores Lógicos Programáveis (PLCs) e Interfaces Homem-Máquina (IHMs)';
+
+    // Tabela 4.1
+    let tbl41;
+    if (sels.length) {
+        const rows = sels.map(a => {
+            const cfg = configs[a.id_instalado] || {};
+            const chk = (v, o) => v === o ? '✅' : '☐';
+            return `<tr>
+                <td><strong>${a.grupo}</strong><br><small>${a.fabricante} — ${a.resumo||'—'}</small></td>
+                <td>${cfg.tag || '—'}</td>
+                <td style="font-size:7.5pt">
+                    ${chk(cfg.destinacao,'Retorna à planta após reparo')} Retorna à planta após reparo<br>
+                    ${chk(cfg.destinacao,'Não retorna (Retido / Negociado)')} Não retorna (Retido / Negociado)
+                </td>
+                <td style="font-size:7.5pt">
+                    ${chk(cfg.modalidade,'Compra c/ Deságio (Cláusulas 5.2/5.3)')} Compra c/ Deságio<br>
+                    ${chk(cfg.modalidade,'Sem Compra Adicional (Embutida na Parcela)')} Sem Compra Adicional
+                </td>
+                <td style="font-size:7.5pt">
+                    ${chk(cfg.condicao,'Novo (Lacrado/Sem uso)')} Novo (Lacrado/Sem uso)<br>
+                    ${chk(cfg.condicao,'Usado / Revisado (Garantia ASSETCARE)')} Usado / Revisado
+                </td>
+                <td style="font-size:7.5pt">
+                    ${chk(cfg.compat,'Idêntico estrito (Mesmo Part Number)')} Idêntico estrito<br>
+                    ${chk(cfg.compat,'Compatível funcional aceito (Adaptação inclusa p/ não parar)')} Compatível funcional aceito
+                </td>
+            </tr>`;
+        }).join('');
+        tbl41 = `<table class="tbl41">
+            <thead><tr>
+                <th>Ativo / Identificação</th>
+                <th>TAG / Painel</th>
+                <th>Destinação do Ativo Danificado (Retorno)</th>
+                <th>Modalidade de Substituição em Falha</th>
+                <th>Condição do Hardware de Reserva</th>
+                <th>Tolerância de Compatibilidade Emergencial</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+        </table>`;
+    } else {
+        tbl41 = `<table class="tbl41">
+            <thead><tr>
+                <th>Ativo / Identificação</th><th>TAG / Painel</th>
+                <th>Destinação</th><th>Modalidade</th>
+                <th>Condição Hardware</th><th>Compatibilidade</th>
+            </tr></thead>
+            <tbody><tr><td colspan="6" style="text-align:center;color:#94a3b8;font-style:italic;padding:12pt">
+                Selecione ativos na etapa 1 para preencher esta tabela automaticamente.
+            </td></tr></tbody>
+        </table>`;
+    }
+
+    // Anexo I
+    let tblAnexo;
+    if (sels.length) {
+        const rows = sels.map((a, i) => {
+            const d = anexos[a.id_instalado] || {};
+            const vb  = d.valor_base  ? `${moeda} ${Number(d.valor_base).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : `${moeda} [Inserir Valor]`;
+            const ms  = d.mensalidade ? `${moeda} ${Number(d.mensalidade).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : `${moeda} [Inserir Valor]`;
+            const dsg = d.desagio ? `${d.desagio}% ao mês` : '[Ex: 3,0% ao mês]';
+            return `<tr>
+                <td style="text-align:center;font-weight:700">${String(i+1).padStart(2,'0')}</td>
+                <td><strong>${a.grupo}:</strong> ${a.fabricante} — ${a.resumo||'—'}${a.order_number?`<br><small>Order: ${a.order_number}</small>`:''}</td>
+                <td style="text-align:center">${a.quantidade} un</td>
+                <td>${vb}</td>
+                <td>${ms}</td>
+                <td>${dsg}</td>
+            </tr>`;
+        }).join('');
+        tblAnexo = `<table class="tbl-anexo">
+            <thead><tr>
+                <th style="width:35px">Item</th>
+                <th>Descrição / Modelo / Fabricante</th>
+                <th style="text-align:center">Qtd. Reserva</th>
+                <th>Valor Base de Reposição</th>
+                <th>Mensalidade ASSETCARE Alocada</th>
+                <th>Deságio Mensal Acumulável (%)</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+        </table>`;
+    } else {
+        tblAnexo = `<table class="tbl-anexo">
+            <thead><tr><th>Item</th><th>Descrição / Modelo / Fabricante</th>
+            <th>Qtd.</th><th>Valor Base</th><th>Mensalidade</th><th>Deságio %</th></tr></thead>
+            <tbody><tr><td colspan="6" style="text-align:center;color:#94a3b8;font-style:italic;padding:12pt">
+                Selecione ativos para gerar o Anexo I automaticamente.
+            </td></tr></tbody>
+        </table>`;
+    }
+
+    const valorTexto = valor ? `${moeda} ${Number(valor).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '';
+    const dataTxt    = fmtDate(dataAss);
+
+    document.getElementById('doc-preview').innerHTML = `
+<h1>CONTRATO DE PRESTAÇÃO DE SERVIÇOS DE GESTÃO DE ATIVOS E RESERVA ESTRATÉGICA – PROGRAMA ASSETCARE</h1>
+
+<h2>DAS PARTES</h2><hr>
+<p><strong>CONTRATADA (PRESTADORA / LOCADORA):</strong></p>
+<ul>
+    <li><strong>Razão Social:</strong> IHTECH PARAGUAY E.A.S.</li>
+    <li><strong>RUC:</strong> ${fld(ihtechRuc,'Inserir RUC')}</li>
+    <li><strong>Endereço:</strong> ${fld(ihtechEnd,'Inserir endereço completo')}</li>
+    <li><strong>Representante Legal:</strong> ${fld(ihtechRep,'Nome do Representante')}, portador do documento de identidade nº ${fld(ihtechDoc,'Inserir CI/Passaporte')}, no uso de suas atribuições legais.</li>
+</ul>
+<p><strong>CONTRATANTE (CLIENTE / LOCATÁRIA):</strong></p>
+<ul>
+    <li><strong>Razão Social:</strong> ${fld(cliNome,'Nome da Empresa Cliente')}</li>
+    <li><strong>RUC / CNPJ:</strong> ${fld(cliRuc,'Inserir documento')}</li>
+    <li><strong>Endereço:</strong> ${fld(cliEnd,'Inserir endereço da planta/fábrica')}</li>
+    <li><strong>Representante Legal:</strong> ${fld(cliRep,'Nome do Representante')}, portador do documento de identidade nº ${fld(cliDoc,'Inserir CI/CPF')}.</li>
+</ul>
+<p>Doravante denominadas individualmente como <strong>"Parte"</strong> e conjuntamente como <strong>"Partes"</strong>.</p>
+
+<h2>CLÁUSULA 1ª – DO OBJETO</h2><hr>
+<p>1.1. O presente instrumento tem por objeto a prestação, pela <strong>CONTRATADA</strong> à <strong>CONTRATANTE</strong>, dos serviços especializados do ecossistema <strong>ASSETCARE</strong>, consistindo na gestão e monitoramento da integridade técnica dos ativos industriais contratados, combinada com a disponibilização de <strong>Estoque de Reserva Estratégica</strong> (<em>spare parts pool</em> / estoque em prontidão) para mitigação de riscos de paradas não programadas e contingências operacionais.</p>
+<p>1.2. Os componentes cobertos compreendem inicialmente ${gruposTexto}, cujas especificações técnicas, diretrizes de reposição e valores constam detalhados no <strong>Anexo I</strong> deste instrumento.</p>
+
+<h2>CLÁUSULA 2ª – DO ESCOPO DE SERVIÇOS E RESERVA ESTRATÉGICA</h2><hr>
+<p>2.1. <strong>Disponibilidade de Hardware:</strong> A CONTRATADA manterá sob sua custódia e responsabilidade técnica e logística 01 (uma) unidade de reserva estratégica de cada ativo inventariado no Anexo I, testada e em condições operacionais, para pronta aplicação na planta da CONTRATANTE.</p>
+<p>2.2. <strong>Serviços Operacionais Inclusos no Chamado de Falha:</strong></p>
+<ul>
+    <li>Diagnóstico de falha no componente coberto;</li>
+    <li>Extração e salvamento de cópia de segurança (<em>backup</em>) do equipamento avariado, quando tecnicamente viável; ou restauração a partir do repositório de segurança mantido pela CONTRATADA;</li>
+    <li>Desinstalação física do ativo inoperante e montagem em painel do ativo de reserva estratégica;</li>
+    <li>Carga e parametrização de software, firmware e receitas (<em>download</em> de aplicação);</li>
+    <li>Teste a vazio e acompanhamento técnico assistido durante a partida (<em>start-up</em>) e retorno à produção regular.</li>
+</ul>
+
+<h2>CLÁUSULA 3ª – DAS EXCLUSÕES DE ESCOPO</h2><hr>
+<p>3.1. Estão <strong>expressamente excluídos</strong> da cobertura do programa ASSETCARE e deste contrato:</p>
+<ul>
+    <li><strong>Problemas elétricos no painel:</strong> curtos-circuitos em barramentos, queima de fontes de alimentação de terceiros, falhas de disjuntores, relés, contatoras, variações térmicas excessivas por falha de climatização/ventilação do invólucro do painel ou falhas em componentes não cobertos expressamente no Anexo I;</li>
+    <li><strong>Problemas elétricos e mecânicos de campo:</strong> quebra de fiação, curto-circuito em cabos de rede ou alimentação, queima por ligação indevida de sensores, atuadores, válvulas, motores, ruídos eletromagnéticos gerados por aterramento deficiente da fábrica ou descargas atmosféricas/surtos de tensão na rede elétrica da planta;</li>
+    <li>Modificações lógicas de código de programação ou melhorias de processo fabril não relacionadas estritamente à restauração do backup original;</li>
+    <li>Intervenções físicas, elétricas ou lógicas executadas por técnicos da CONTRATANTE ou terceiros sem autorização prévia por escrito da CONTRATADA.</li>
+</ul>
+
+<h2>CLÁUSULA 4ª – DA MATRIZ DE DIRETRIZ OPERACIONAL E DESTINAÇÃO DO ATIVO</h2><hr>
+<p>4.1. No ato de assinatura deste contrato, a CONTRATANTE define de forma mandatória e irretratável as diretrizes operacionais para cada ativo coberto, determinando o perfil da reserva mantida pela CONTRATADA e a composição dos custos mensais, conforme a matriz a seguir:</p>
+${tbl41}
+<p>4.2. <strong>Regra de Compatibilidade Funcional:</strong> Caso assinalada a opção de <em>Compatível funcional aceito</em>, a CONTRATADA assume integralmente a análise prévia de risco e a execução das adaptações mecânicas mínimas, furações e conversões lógicas de software necessárias para restabelecer a produção sem paralização, sem incidência de custos extraordinários de mão de obra para a CONTRATANTE.</p>
+<p>4.3. <strong>Regra para Hardware Usado / Revisado e Reposição em 3 Meses:</strong> Optando-se por hardware de reserva usado/revisado, o foco prioritário consistirá na reparação do ativo danificado. Constatada a inviabilidade técnica ou perda total da peça, a CONTRATANTE terá o prazo improrrogável de até <strong>3 (três) meses</strong> para adquirir e fornecer o ativo definitivo de reposição, recompondo o ecossistema de reserva estratégica da CONTRATADA.</p>
+
+<h2>CLÁUSULA 5ª – DO FLUXO DE DIAGNÓSTICO, REPARO, AQUISIÇÃO E DESÁGIO</h2><hr>
+<p>5.1. <strong>Retirada e Análise:</strong> Ao substituir o ativo avariado pelo ativo de reserva, a CONTRATADA recolherá a peça danificada para avaliação em laboratório técnico especializado no prazo de até ${fld(prazo,'X')} dias úteis.</p>
+<p>5.2. <strong>Hipótese A – Equipamento Reparável com retorno:</strong></p>
+<ul>
+    <li>Se o laudo técnico indicar viabilidade de conserto, a CONTRATADA apresentará o orçamento de mão de obra e peças de reparo à CONTRATANTE;</li>
+    <li>O valor aprovado do reparo será faturado integralmente contra a CONTRATANTE;</li>
+    <li>Após o reparo e certificação, o equipamento retornará à operação conforme disponibilidade do cliente.</li>
+</ul>
+<p>5.3. <strong>Hipótese A – Equipamento Reparável sem retorno:</strong></p>
+<ul>
+    <li>Caso o CONTRATANTE opte pela compra, o valor de aquisição será o Valor Base de Reposição estipulado no Anexo I, subtraído do Deságio Mensal Acumulado referente às parcelas de ASSETCARE já pagas para o respectivo ativo;</li>
+    <li>A fórmula de cálculo aplicável para o valor residual de compra será:<br>
+        <div class="formula-box">Valor a Pagar = Valor Base de Reposição − (Mensalidades Pagas pelo Ativo × Taxa de Deságio %)</div>
+        <em>(ou conforme percentual mensal fixado no Anexo I)</em>;</li>
+    <li>Uma vez liquidada a compra, a propriedade do ativo passa à CONTRATANTE, e as Partes pactuarão a inclusão de um novo ativo na reserva mediante aditivo contratual.</li>
+</ul>
+<p>5.4. <strong>Hipótese B – Equipamento Irreparável (Perda Total):</strong></p>
+<ul>
+    <li>A CONTRATANTE deverá compor o patrimônio adquirindo em definitivo o ativo substituto instalado. O valor de aquisição aplica a mesma fórmula de deságio da Hipótese A;</li>
+    <li>O ativo danificado pode retornar ao CONTRATANTE ou ser negociado com a CONTRATADA como forma de pagamento.</li>
+</ul>
+
+<h2>CLÁUSULA 6ª – DOS NÍVEIS DE SERVIÇO E TEMPO DE RESPOSTA (SLA)</h2><hr>
+<p>6.1. O tempo de resposta para atendimento técnico da CONTRATADA no local da planta (<em>on-site</em>) começará a contar a partir do momento do acionamento formal emitido pela CONTRATANTE:</p>
+<table class="tbl-sla">
+<thead><tr><th>Nível de Criticidade</th><th>Critério Operacional</th><th>Tempo de Resposta</th><th>Status Logístico</th></tr></thead>
+<tbody>
+<tr ${slaNivel === 'Crítico' ? 'style="background:#fef3c7;font-weight:bold;"' : ''}>
+    <td><strong>Crítico</strong></td>
+    <td>Linha ou processo principal inoperante por falha direta do ativo coberto, com paralização total da produção.</td>
+    <td><strong>2 a 4 horas</strong></td>
+    <td>${tempoViagem > 4.0 ? '<span style="color:#dc2626;font-weight:bold;">❌ Incompatível (Viagem > SLA)</span>' : '<span style="color:#16a34a;font-weight:bold;">✓ Viável</span>'}</td>
+</tr>
+<tr ${slaNivel === 'Prioritário' ? 'style="background:#fef3c7;font-weight:bold;"' : ''}>
+    <td><strong>Prioritário</strong></td>
+    <td>Equipamento coberto inoperante ou com falha grave, com impacto direto no ritmo de produção.</td>
+    <td><strong>8 a 12 horas</strong></td>
+    <td><span style="color:#16a34a;font-weight:bold;">✓ Viável</span></td>
+</tr>
+<tr ${slaNivel === 'Padrão' ? 'style="background:#fef3c7;font-weight:bold;"' : ''}>
+    <td><strong>Padrão</strong></td>
+    <td>Falhas parciais ou intermitências que permitam a operação contínua sem risco iminente de parada total.</td>
+    <td><strong>24 a 48 horas</strong></td>
+    <td><span style="color:#16a34a;font-weight:bold;">✓ Viável</span></td>
+</tr>
+<tr ${slaNivel === 'Normal' ? 'style="background:#fef3c7;font-weight:bold;"' : ''}>
+    <td><strong>Normal</strong></td>
+    <td>Atividades preventivas, rotinas de backup programadas, revisões e solicitações técnicas sem urgência operacional.</td>
+    <td><strong>72 a 120 horas</strong></td>
+    <td><span style="color:#16a34a;font-weight:bold;">✓ Viável</span></td>
+</tr>
+</tbody>
+</table>
+${tempoViagem > 4.0 ? `<p style="font-size:8.5pt;color:#b91c1c;background:#fef2f2;border:1px solid #fca5a5;padding:6px 10px;border-radius:4px;margin-top:4pt;">⚠️ <strong>Ressalva de Logística Operacional:</strong> Tendo em vista que o tempo de deslocamento até a unidade (<strong>${clienteData.cidade_uf || 'Nueva Germania'}</strong>) é de <strong>${tempoViagem} horas</strong>, o atendimento em nível <strong>Crítico (2 a 4h)</strong> encontra-se fisicamente inviabilizado pela distância terrestre da base operacional.</p>` : ''}
+
+<h2>CLÁUSULA 7ª – MATRIZ DE RESPONSABILIDADES (RACI)</h2><hr>
+<table class="tbl-sla">
+<thead><tr><th>Atividade / Etapa</th><th style="text-align:center">IHTECH (Contratada)</th><th style="text-align:center">CLIENTE (Contratante)</th></tr></thead>
+<tbody>
+<tr><td>Manutenção e custódia da Reserva Estratégica</td><td style="text-align:center"><strong>Responsável (R)</strong></td><td style="text-align:center">Informado (I)</td></tr>
+<tr><td>Seleção das diretrizes operacionais por ativo na contratação</td><td style="text-align:center">Consultado (C)</td><td style="text-align:center"><strong>Responsável (R)</strong></td></tr>
+<tr><td>Abertura formal do chamado emergencial e indicação da severidade</td><td style="text-align:center">Informado (I)</td><td style="text-align:center"><strong>Responsável (R)</strong></td></tr>
+<tr><td>Liberação física, acesso à fábrica, portaria e bloqueio seguro (LOTO)</td><td style="text-align:center">Consultado (C)</td><td style="text-align:center"><strong>Responsável (R)</strong></td></tr>
+<tr><td>Fornecimento de infraestrutura elétrica estável, aterramento e painel seguro</td><td style="text-align:center">Informado (I)</td><td style="text-align:center"><strong>Responsável (R)</strong></td></tr>
+<tr><td>Cumprimento dos prazos de resposta (Crítico, Prioritário, Padrão, Normal)</td><td style="text-align:center"><strong>Responsável (R)</strong></td><td style="text-align:center">Aprovador (A)</td></tr>
+<tr><td>Instalação do ativo de reserva, carga de programa e partida assistida</td><td style="text-align:center"><strong>Responsável (R)</strong></td><td style="text-align:center">Aprovador (A)</td></tr>
+<tr><td>Emissão de laudo técnico de reparabilidade em laboratório especializado</td><td style="text-align:center"><strong>Responsável (R)</strong></td><td style="text-align:center">Informado (I)</td></tr>
+<tr><td>Pagamento integral de reparos aprovados (Cláusula 5.2)</td><td style="text-align:center">Informado (I)</td><td style="text-align:center"><strong>Responsável (R)</strong></td></tr>
+<tr><td>Liquidação do valor de aquisição com deságio acumulado (Cláusulas 5.3 e 5.4)</td><td style="text-align:center">Informado (I)</td><td style="text-align:center"><strong>Responsável (R)</strong></td></tr>
+</tbody>
+</table>
+<p><em>Legenda: <strong>R</strong> = Responsável; <strong>A</strong> = Aprovador; <strong>C</strong> = Consultado; <strong>I</strong> = Informado; <strong>NA</strong> = Não Aplicável.</em></p>
+
+<h2>CLÁUSULA 8ª – PREÇOS E CONDIÇÕES DE PAGAMENTO</h2><hr>
+<p>8.1. Pela prestação contínua dos serviços do programa ASSETCARE e gestão do estoque de reserva estratégica, a CONTRATANTE pagará à CONTRATADA o valor mensal fixo consolidado de <strong>${fld(valorTexto,'Moeda / Valor, ex: USD 500,00')}</strong>, com vencimento no dia ${fld(diaVenc,'XX')} de cada mês.</p>
+<p>8.2. O inadimplemento financeiro na data avençada suspenderá imediatamente o direito ao atendimento técnico com base no SLA e a liberação de qualquer componente da reserva estratégica.</p>
+
+<h2>CLÁUSULA 9ª – VIGÊNCIA E RESCISÃO</h2><hr>
+<p>9.1. O presente instrumento vigerá pelo prazo de <strong>${vigTexto(vigencia)}</strong>, renovando-se sucessiva e tacitamente por períodos idênticos caso nenhuma das partes manifeste o desinteresse na renovação mediante aviso prévio por escrito com 30 (trinta) dias de antecedência.</p>
+<p>9.2. Rescindido o contrato por qualquer motivo, os ativos de propriedade da CONTRATADA disponibilizados sob a modalidade de reserva estratégica que estiverem nas instalações da CONTRATANTE deverão ser imediatamente restituídos à CONTRATADA em perfeito estado de funcionamento e conservação.</p>
+
+<h2>CLÁUSULA 10ª – FORO E LEGISLAÇÃO APLICÁVEL</h2><hr>
+<p>10.1. O presente contrato é regulado e interpretado em conformidade com as leis da República do Paraguai.</p>
+<p>10.2. Para a resolução de controvérsias decorrentes deste contrato, as partes elegem o foro da Comarca de <strong>Villa Elisa, Departamento Central, República del Paraguay</strong>, renunciando a qualquer outro por mais privilegiado que se apresente.</p>
+
+<h2>ANEXO I – TABELA DE ATIVOS COBERTOS, VALORES DE REPOSIÇÃO E POLÍTICA DE DESÁGIO</h2><hr>
+${tblAnexo}
+<p><em>*Nota: O percentual de deságio acumulável incide sobre as mensalidades pagas referentes ao ativo no ciclo contratual vigente, abatendo o valor residual em caso de compra definitiva (Cláusulas 5.3 e 5.4), observando eventual teto máximo pactuado entre as partes.</em></p>
+
+<p style="margin-top:24pt">${fld(local,'Localidade')}, ${fld(dataTxt,'Dia de Mês de Ano')}.</p>
+
+<div class="sig-wrap">
+    <div class="sig-col">
+        <div class="sig-line"></div>
+        <div class="sig-name">IHTECH PARAGUAY E.A.S.</div>
+        <div class="sig-role">Representante Legal — ${ihtechRep || '_______________'}</div>
+    </div>
+    <div class="sig-col">
+        <div class="sig-line"></div>
+        <div class="sig-name">${cliNome || '[NOME DO CLIENTE]'}</div>
+        <div class="sig-role">Representante Legal — ${cliRep || '_______________'}</div>
+    </div>
+</div>`;
+}
+
+// ─── FULLSCREEN ───
+function abrirFullscreen() {
+    const html = document.getElementById('doc-preview').innerHTML;
+    const w = window.open('', '_blank', 'width=900,height=900');
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Contrato ASSETCARE</title>
+    <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:#555;padding:30px;font-family:Arial,Helvetica,sans-serif;}
+    .doc-a4{background:#fff;width:794px;margin:0 auto;padding:60pt 65pt;box-shadow:0 8px 40px rgba(0,0,0,.4);font-size:10.5pt;color:#1a1a1a;line-height:1.4;}
+    h1{color:#0f2d52;font-size:14pt;font-weight:700;text-align:center;margin-bottom:20pt;line-height:1.3;}
+    h2{color:#1a4473;font-size:11pt;font-weight:700;margin:16pt 0 8pt;}
+    hr{border:none;border-top:1.5px solid #c2c9d6;margin-bottom:10pt;}
+    p{margin-bottom:7pt;text-align:justify;} ul{margin-left:16pt;margin-bottom:9pt;} li{margin-bottom:3pt;}
+    table{border-collapse:collapse;width:100%;font-size:8.5pt;margin-bottom:10pt;}
+    th{background:#f0f4f8;color:#0f2d52;font-weight:700;padding:5pt 6pt;border:1pt solid #c2c9d6;text-align:left;}
+    td{padding:5pt 6pt;border:1pt solid #c2c9d6;vertical-align:top;}
+    tr:nth-child(even) td{background:#f8fafc;}
+    .df{background:#fffbeb;border-bottom:1.5px dashed #f59e0b;color:#92400e;font-weight:700;padding:0 2px;}
+    .df.empty{background:#fef2f2;border-bottom-color:#ef4444;color:#dc2626;}
+    .formula-box{background:#f0f4f8;border-left:3pt solid #0f2d52;padding:5pt 9pt;margin:5pt 0;font-weight:700;font-size:8.5pt;}
+    .sig-wrap{display:flex;margin-top:24pt;}
+    .sig-col{flex:1;text-align:center;padding:0 20pt;}
+    .sig-line{border-top:1pt solid #1a1a1a;margin-bottom:5pt;}
+    .sig-name{font-weight:700;font-size:9.5pt;}
+    .sig-role{font-size:8.5pt;color:#666;}
+    .btn-print{position:fixed;top:16px;right:16px;background:#002855;color:#fff;border:none;padding:10px 20px;border-radius:8px;font-size:13px;cursor:pointer;font-weight:700;font-family:Arial;}
+    @media print{body{background:white;padding:0;}.doc-a4{box-shadow:none;padding:18mm;}.btn-print{display:none;}}
+    </style></head><body>
+    <button class="btn-print" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
+    <div class="doc-a4">${html}</div>
+    </body></html>`);
+    w.document.close();
+}
+</script>
+</body>
+</html>

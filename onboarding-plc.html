@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'index.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Onboarding do Ativo (PLC)</title>
+    <!-- Guard de Segurança: Redirecionar Cliente se necessário -->
+    <script>
+        (function(){
+            const uData = sessionStorage.getItem('assetcare_user');
+            if (!uData) {
+                window.location.href = 'login.html';
+                return;
+            }
+            const u = JSON.parse(uData);
+            if (u.nivel_acesso === 'Cliente') {
+                const urlParams = new URLSearchParams(window.location.search);
+                const idAtivo = urlParams.get('id_ativo');
+                window.location.href = `detalhes-ativo-plc.html?id_ativo=${idAtivo || ''}`;
+            }
+        })();
+    </script>
+    <!-- Google Fonts: Montserrat -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    
+    <!-- Bibliotecas para PDF e Chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="assets/js/html2pdf.bundle.min.js"></script>
+    <script src="assets/js/jspdf.umd.min.js"></script>
+    <script src="assets/js/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        @media print {
+            .no-print, .btn, .navbar, .page-header button { display: none !important; }
+            body { background: white; margin: 0; padding: 0; }
+            .container { max-width: 100% !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
+            .media-grid { page-break-inside: avoid; }
+        }
+
+        .onboarding-section {
+            background-color: white; border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm); padding: 24px; margin-bottom: 24px;
+        }
+        .section-title { font-size: 18px; color: var(--text-dark); margin-bottom: 16px; font-weight: 600; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+        
+        .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .media-slot {
+            border: 2px dashed var(--border-color); border-radius: var(--radius-md);
+            padding: 12px; display: flex; flex-direction: column; align-items: center; position: relative;
+            background: #f8fafc; text-align: center; justify-content: space-between; min-height: 230px;
+        }
+        .media-slot.has-content { border: 1px solid var(--border-color); background: white; }
+        
+        .media-preview-container { width: 100%; height: 160px; background: #e2e8f0; border-radius: var(--radius-sm); margin-bottom: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+        .media-preview-container img, .media-preview-container video { width: 100%; height: 100%; object-fit: cover; }
+        .media-placeholder { color: var(--text-muted); font-size: 13px; font-weight: 500; }
+        
+        .media-actions { display: flex; gap: 8px; position: absolute; top: 18px; right: 18px; }
+        .btn-media-action {
+            background: rgba(255, 255, 255, 0.9); border: 1px solid #cbd5e1; border-radius: 4px;
+            width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-dark); transition: all 0.2s;
+        }
+        .btn-media-action:hover { background: white; border-color: var(--primary-color); color: var(--primary-color); }
+        .btn-media-action.danger:hover { border-color: #ef4444; color: #ef4444; }
+
+        .media-comment-input {
+            width: 100%; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            font-size: 12px; font-family: inherit; resize: none; margin-bottom: 8px; min-height: 50px;
+        }
+
+        .btn-add-slot {
+            width: 100%; height: 100%; min-height: 230px; border: 2px dashed #94a3b8; border-radius: var(--radius-md);
+            background: transparent; color: #64748b; font-size: 24px; cursor: pointer; transition: all 0.2s;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-weight: 500;
+        }
+        .btn-add-slot:hover { border-color: var(--primary-color); color: var(--primary-color); background: #f0f9ff; }
+        .btn-add-slot span { font-size: 14px; }
+
+        .history-list { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
+        .history-item { padding: 16px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+        .history-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+        .history-author { font-weight: 600; color: var(--primary-color); }
+        .history-text { font-size: 14px; color: var(--text-dark); white-space: pre-wrap; line-height: 1.5; }
+
+        .file-upload-label { cursor: pointer; display: inline-block; padding: 6px 12px; background: var(--primary-color); color: white; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; }
+        
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000;
+            display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-content { max-width: 90%; max-height: 90%; border-radius: var(--radius-md); background: white; padding: 10px; position: relative; }
+        .modal-content img, .modal-content video { max-width: 100%; max-height: 80vh; display: block; border-radius: var(--radius-sm); }
+        .btn-close-modal { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.5); border: none; color: white; font-size: 24px; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 10; transition: background 0.2s; }
+        .btn-close-modal:hover { background: rgba(239, 68, 68, 0.9); }
+    </style>
+</head>
+
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <script>
+                    (function(){
+                        const uData = sessionStorage.getItem('assetcare_user');
+                        if (uData) {
+                            const u = JSON.parse(uData);
+                            document.currentScript.insertAdjacentHTML('beforebegin', `
+                                <span style="font-size: 14px; font-weight: 600; color: var(--text-dark); margin-right: 16px;">Olá, ${u.nome}</span>
+                                <a href="${u.nivel_acesso === 'Administrador' ? 'dashboard-admin.html' : 'dashboard-cliente.html'}" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white; display:flex; align-items:center; justify-content:center; text-decoration:none; margin-right: 8px;">Painel</a>
+                            `);
+                        }
+                    })();
+                </script>
+                <button class="btn btn-outline btn-sm" id="btn-logout" onclick="sessionStorage.removeItem('assetcare_user'); window.location.href='login.html'" style="padding: 6px 16px; font-size:12px; cursor: pointer;">Sair</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content" style="max-width: 1000px; padding-bottom: 60px;">
+        <div class="page-header" style="margin-bottom: 24px;">
+            <div>
+                <p style="font-size:13px; color:var(--text-muted); font-weight:500; margin-bottom:2px;" id="ativo-info">Carregando informações...</p>
+                <h1 class="page-title">Onboarding e Vistoria - PLC</h1>
+            </div>
+            <button onclick="window.history.back()" class="btn btn-outline" style="text-decoration:none;">
+                ← Voltar
+            </button>
+        </div>
+
+        <form id="onboarding-form">
+            <!-- Informações Gerais do Ativo -->
+            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
+                <h3 style="margin:0 0 4px 0; font-size: 16px; color: var(--text-dark); font-weight: 700;" id="info-tag-label">Ativo TAG: Carregando...</h3>
+                <p style="margin: 0; font-size: 14px; color: var(--text-muted);" id="info-desc-label">Descrição: Carregando detalhes do ativo...</p>
+            </div>
+
+            <!-- Monitoramento Preditivo (Surgirá Apenas se Preditivo = Sim) -->
+            <div class="onboarding-section" id="secao-preditivo" style="display: none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
+                    <h2 class="section-title" style="margin-bottom:0; border-bottom:none;">Monitoramento Preditivo Dinâmico</h2>
+                    <span style="font-size:12px; color:var(--text-muted);" id="preditivo-counter">0 Variáveis</span>
+                </div>
+                <div class="media-grid" id="container-preditivo" style="grid-template-columns: 1fr 1fr;">
+                    <!-- DYNAMIC SLOTS -->
+                </div>
+            </div>
+
+            <!-- Características do Ativo -->
+            <div class="onboarding-section" id="secao-caracteristicas" style="display: block;">
+                <h2 class="section-title">Características do Ativo</h2>
+
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-lg); padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                    <div class="field-group">
+                        <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--text-dark);">Fabricante <span style="color:#EF4444;">★</span></label>
+                        <input type="text" id="carac-fabricante" class="form-control" style="width:100%; padding:8px; border:1px solid var(--border-color); border-radius:4px; font-size:13px;" required placeholder="Ex: Siemens, Rockwell, Schneider">
+                    </div>
+                    <div class="field-group">
+                        <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--text-dark);">Modelo / Série <span style="color:#EF4444;">★</span></label>
+                        <input type="text" id="carac-modelo" class="form-control" style="width:100%; padding:8px; border:1px solid var(--border-color); border-radius:4px; font-size:13px;" required placeholder="Ex: S7-1500, ControlLogix">
+                    </div>
+                    <div class="field-group">
+                        <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--text-dark);">Order Number / Part Number <span style="color:#EF4444;">★</span></label>
+                        <input type="text" id="carac-order-number" class="form-control" style="width:100%; padding:8px; border:1px solid var(--border-color); border-radius:4px; font-size:13px;" required placeholder="Ex: 6ES7511-1AK02-0AB0">
+                    </div>
+                    <div class="field-group">
+                        <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--text-dark);">Resumo Técnico</label>
+                        <input type="text" id="carac-resumo" class="form-control" style="width:100%; padding:8px; border:1px solid var(--border-color); border-radius:4px; font-size:13px;" placeholder="Ex: CPU 1511-1 PN, Modulo 16 DI">
+                    </div>
+                    <div class="field-group" style="grid-column: span 2;">
+                        <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--text-dark);">Descrição Adicional / Notas</label>
+                        <textarea id="carac-descricao" class="form-control" style="width:100%; height:60px; padding:8px; border:1px solid var(--border-color); border-radius:4px; font-size:13px; font-family:inherit; resize:none;" placeholder="Ex: PLC Principal responsável pela automação do Britador Primário"></textarea>
+                    </div>
+                    <div class="field-group" style="grid-column: span 2;">
+                        <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--text-dark);">Valor Estimado ($)</label>
+                        <input type="number" id="carac-valor-estimado" class="form-control" style="width:100%; padding:8px; border:1px solid var(--border-color); border-radius:4px; font-size:13px;" placeholder="Deixar em branco ou digitar valor de mercado">
+                    </div>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                    <button type="button" class="btn btn-outline" id="btn-editar-caracteristicas" style="display: none;">Editar Características</button>
+                    <button type="button" class="btn btn-primary" id="btn-salvar-caracteristicas">Salvar Características</button>
+                </div>
+            </div>
+
+            <!-- Backup do PLC (Software / Programa) -->
+            <div class="onboarding-section" id="secao-backup-plc">
+                <h2 class="section-title">Backup do Software / Programa (Lim. 50MB)</h2>
+                <div class="media-grid" style="grid-template-columns: 1fr;">
+                    <div class="media-slot" id="backup-slot" style="max-width: 500px; justify-self: center; width: 100%; min-height: 180px;">
+                        <div class="media-preview-container" style="height: 100px;">
+                            <span class="media-placeholder" id="backup-placeholder">Nenhum arquivo de backup enviado</span>
+                        </div>
+                        <label class="file-upload-label" id="label-upload-backup">
+                            Selecionar Arquivo de Backup
+                            <input type="file" style="display:none;" id="input-backup-plc">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Imagens -->
+            <div class="onboarding-section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
+                    <h2 class="section-title" style="margin-bottom:0; border-bottom:none;">Registro Fotográfico</h2>
+                    <span style="font-size:12px; color:var(--text-muted);" id="img-counter">0 / 10 Imagens</span>
+                </div>
+                <div class="media-grid" id="container-imagens">
+                    <!-- ADD BUTTON IS APPENDED DYNAMICALLY -->
+                </div>
+            </div>
+
+            <!-- Vídeo Principal -->
+            <div class="onboarding-section">
+                <h2 class="section-title">Evidência em Vídeo (Lim. 50MB)</h2>
+                <div class="media-grid" style="grid-template-columns: 1fr;">
+                    <div class="media-slot" id="video-slot" style="max-width: 500px; justify-self: center; width: 100%;">
+                        <div class="media-preview-container" style="height: 250px;">
+                            <span class="media-placeholder">Nenhum vídeo selecionado</span>
+                        </div>
+                        <label class="file-upload-label">
+                            Selecionar Vídeo
+                            <input type="file" accept="video/*" style="display:none;" id="input-video">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comentários Gerais -->
+            <div class="onboarding-section">
+                <h2 class="section-title">Comentários Avaliativos Gerais</h2>
+                <div class="history-list" id="comentarios-historico">
+                    <p style="font-size: 13px; color: var(--text-muted); text-align: center; padding: 20px;">Nenhum comentário registrado.</p>
+                </div>
+                <div>
+                    <label style="font-weight: 600; font-size: 13px; margin-bottom: 8px; display: block; color: var(--text-dark);">Novo Comentário</label>
+                    <textarea id="novo-comentario" placeholder="Escreva observações gerais sobre a vistoria técnica e a realidade física do ativo..." style="width:100%; height:120px; padding:12px; border:1px solid var(--border-color); border-radius:var(--radius-sm); font-family:inherit; font-size:14px; resize:vertical;"></textarea>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+                        <span style="font-size:11px; color:#64748b;" id="char-counter">0 / 2000</span>
+                        <button type="button" class="btn btn-primary" id="btn-salvar-comentario">Registrar Comentário</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rodapé Actions -->
+            <div class="no-print" style="display: flex; gap: 12px; justify-content: flex-end; align-items: center; border-top: 1px solid var(--border-color); padding-top: 24px; margin-top: 30px;">
+                <button type="button" class="btn btn-primary" id="btn-pdf-formal" style="font-weight: 600;" onclick="gerarPdfFormal()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 6px; vertical-align: middle;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Laudo Formal PDF
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <!-- Visualizador de Mídia Overlay -->
+    <div class="modal-overlay" id="media-modal">
+        <div class="modal-content">
+            <button class="btn-close-modal" id="btn-close-modal">×</button>
+            <div id="modal-viewer-body"></div>
+        </div>
+    </div>
+
+    <!-- Script principal de onboarding -->
+    <script src="assets/js/onboarding.js"></script>
+
+    <!-- Script específico da automação PLC -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const idAtivo = urlParams.get('id_ativo');
+            if (!idAtivo) return;
+
+            const userData = JSON.parse(sessionStorage.getItem('assetcare_user') || '{}');
+            const isAdmin = userData.nivel_acesso === 'Administrador';
+
+            if (window.travarCamposCaracteristicas) {
+                window.travarCamposCaracteristicas(false);
+            }
+
+            const btnEditar = document.getElementById('btn-editar-caracteristicas');
+            if (btnEditar) {
+                btnEditar.addEventListener('click', () => {
+                    if (window.travarCamposCaracteristicas) window.travarCamposCaracteristicas(false);
+                });
+            }
+
+            // --- Lógica de Travar/Destravar ---
+            window.travarCamposCaracteristicas = function(travar) {
+                const fields = ['carac-fabricante', 'carac-modelo', 'carac-order-number', 'carac-resumo', 'carac-descricao', 'carac-valor-estimado'];
+                fields.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.disabled = travar;
+                });
+
+                const btnSalvar = document.getElementById('btn-salvar-caracteristicas');
+                if (btnSalvar) {
+                    btnSalvar.disabled = travar;
+                    btnSalvar.style.backgroundColor = travar ? '#94a3b8' : '';
+                    btnSalvar.style.borderColor = travar ? '#94a3b8' : '';
+                    btnSalvar.style.cursor = travar ? 'not-allowed' : 'pointer';
+                }
+
+                if (btnEditar) btnEditar.style.display = (travar && isAdmin) ? 'inline-block' : 'none';
+            };
+
+            // --- Carregar características de automação ---
+            window.carregarCaracteristicasEspecificas = function(c) {
+                if (!c) return;
+                document.getElementById('carac-fabricante').value = c.fabricante || '';
+                document.getElementById('carac-modelo').value = c.modelo || '';
+                document.getElementById('carac-order-number').value = c.order_number || '';
+                document.getElementById('carac-resumo').value = c.resumo || '';
+                document.getElementById('carac-descricao').value = c.descricao || '';
+                document.getElementById('carac-valor-estimado').value = c.valor_estimado || '';
+
+                // Travar campos por default após carregar do BD
+                window.travarCamposCaracteristicas(true);
+            };
+
+            // --- Carregar Backup se existir ---
+            window.carregarArquivosAnexosOnboarding = function(midias) {
+                const backup = midias.find(m => m.tipo === 'backup');
+                if (backup) {
+                    renderBackupExistente(backup);
+                }
+            };
+
+            // --- Salvar Características ---
+            const btnSalvar = document.getElementById('btn-salvar-caracteristicas');
+            if (btnSalvar) {
+                btnSalvar.addEventListener('click', async () => {
+                    const payload = {
+                        id_ativo: idAtivo,
+                        fabricante: document.getElementById('carac-fabricante').value.trim(),
+                        modelo: document.getElementById('carac-modelo').value.trim(),
+                        order_number: document.getElementById('carac-order-number').value.trim(),
+                        resumo: document.getElementById('carac-resumo').value.trim(),
+                        descricao: document.getElementById('carac-descricao').value.trim(),
+                        valor_estimado: parseFloat(document.getElementById('carac-valor-estimado').value) || null
+                    };
+
+                    if (!payload.fabricante || !payload.modelo || !payload.order_number) {
+                        alert('Por favor, preencha os campos obrigatórios: Fabricante, Modelo e Order Number.');
+                        return;
+                    }
+
+                    btnSalvar.disabled = true;
+                    btnSalvar.textContent = 'Salvando...';
+
+                    try {
+                        const resp = await fetch('/api/onboarding/carac-automacao', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        if (resp.ok) {
+                            alert('Características de automação salvas com sucesso!');
+                            window.location.reload();
+                        } else {
+                            throw new Error();
+                        }
+                    } catch(err) {
+                        alert('Erro ao salvar características.');
+                        btnSalvar.disabled = false;
+                        btnSalvar.textContent = 'Salvar Características';
+                    }
+                });
+            }
+
+            // --- Lógica de Upload de Backup ---
+            const inputBackup = document.getElementById('input-backup-plc');
+            const labelUploadBackup = document.getElementById('label-upload-backup');
+            
+            if (!isAdmin && labelUploadBackup) {
+                labelUploadBackup.style.cursor = 'not-allowed';
+                labelUploadBackup.style.opacity = '0.5';
+                if (inputBackup) inputBackup.disabled = true;
+            }
+
+            if (inputBackup && isAdmin) {
+                inputBackup.addEventListener('change', async (e) => {
+                    if (e.target.files && e.target.files[0]) {
+                        const file = e.target.files[0];
+                        if (file.size > 50 * 1024 * 1024) {
+                            alert('O arquivo de backup excede o limite máximo de 50MB.');
+                            inputBackup.value = '';
+                            return;
+                        }
+
+                        labelUploadBackup.style.opacity = '0.5';
+                        labelUploadBackup.style.pointerEvents = 'none';
+                        labelUploadBackup.innerHTML = 'Enviando...';
+
+                        const formData = new FormData();
+                        formData.append('file', file);
+                        formData.append('id_ativo', idAtivo);
+                        formData.append('id_usuario', userData.id_usuario);
+                        formData.append('nome_usuario', userData.nome);
+
+                        try {
+                            const resp = await fetch('/api/onboarding/upload-backup', {
+                                method: 'POST',
+                                body: formData
+                            });
+                            if (resp.ok) {
+                                const data = await resp.json();
+                                alert('Backup enviado com sucesso!');
+                                renderBackupExistente(data);
+                            } else {
+                                alert('Erro ao enviar o arquivo de backup.');
+                                labelUploadBackup.style.opacity = '1';
+                                labelUploadBackup.style.pointerEvents = 'auto';
+                                labelUploadBackup.innerHTML = 'Selecionar Arquivo de Backup';
+                            }
+                        } catch(err) {
+                            alert('Erro de conexão ao enviar o backup.');
+                            labelUploadBackup.style.opacity = '1';
+                            labelUploadBackup.style.pointerEvents = 'auto';
+                            labelUploadBackup.innerHTML = 'Selecionar Arquivo de Backup';
+                        }
+                    }
+                });
+            }
+
+            function renderBackupExistente(b) {
+                const slot = document.getElementById('backup-slot');
+                const downloadUrl = `${b.caminho_arquivo}`;
+                slot.innerHTML = `
+                    <div class="media-preview-container" style="height: 100px; background: #ecfdf5; border: 1px solid #a7f3d0; margin-bottom: 12px;">
+                        <div style="text-align: center; padding: 10px;">
+                            <span style="font-size: 28px; display: block; margin-bottom: 4px;">💾</span>
+                            <strong style="font-size: 12px; color: #065f46; word-break: break-all; display: block; max-width: 250px; margin: 0 auto;">${b.nome_original || 'Backup'}</strong>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; width: 100%; justify-content: center; align-items: center;">
+                        <a href="${downloadUrl}" class="btn btn-outline" style="flex: 1; text-align: center; text-decoration: none; display: flex; align-items: center; justify-content: center; font-size: 12px; padding: 6px;" download>
+                            📥 Baixar Arquivo
+                        </a>
+                        <button type="button" class="btn btn-danger" style="padding: 6px 12px; display: ${isAdmin ? 'block' : 'none'}; font-size: 12px; height: 32px;" onclick="removerBackup(${b.id_midia})">
+                            Excluir
+                        </button>
+                    </div>
+                    <div style="font-size: 10px; color: #64748b; margin-top: 8px; text-align: left; width: 100%;">
+                        Enviado por: ${b.nome_usuario || 'Técnico'} <br> Em: ${new Date(b.data_inclusao).toLocaleDateString('pt-BR')} ${new Date(b.data_inclusao).toLocaleTimeString('pt-BR').slice(0,5)}
+                    </div>
+                `;
+            }
+
+            window.removerBackup = async (mediaId) => {
+                if (!confirm('Deseja realmente excluir este arquivo de backup?')) return;
+                try {
+                    const resp = await fetch(`/api/onboarding/midia/${mediaId}`, { method: 'DELETE' });
+                    if (resp.ok) {
+                        alert('Backup excluído!');
+                        window.location.reload();
+                    } else {
+                        alert('Erro ao excluir backup.');
+                    }
+                } catch(e) {
+                    alert('Erro de conexão ao remover backup.');
+                }
+            }
+        });
+    </script>
+</body>
+
+</html>

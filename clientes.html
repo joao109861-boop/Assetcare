@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'clientes.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Lista de Clientes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <style>
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            margin-top: 20px;
+        }
+
+        .table-clients {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: white;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .table-clients th,
+        .table-clients td {
+            text-align: left;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .table-clients th {
+            background-color: var(--bg-light);
+            font-weight: 600;
+            color: var(--text-dark);
+            text-transform: uppercase;
+            font-size: 13px;
+            letter-spacing: 0.5px;
+        }
+
+        .table-clients tr:last-child td {
+            border-bottom: none;
+        }
+
+        .table-clients tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        #loading-message {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+            font-size: 16px;
+        }
+    </style>
+</head>
+
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <script>
+                    (function(){
+                        const uData = sessionStorage.getItem('assetcare_user');
+                        if (uData) {
+                            const u = JSON.parse(uData);
+                            document.currentScript.insertAdjacentHTML('beforebegin', `
+                                <span style="font-size: 14px; font-weight: 600; color: var(--text-dark); margin-right: 16px;">Olá, ${u.nome}</span>
+                                <a href="${u.nivel_acesso === 'Administrador' ? 'dashboard-admin.html' : 'dashboard-cliente.html'}" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white; display:flex; align-items:center; justify-content:center; text-decoration:none; margin-right: 8px;">Painel</a>
+                            `);
+                        }
+                    })();
+                </script>
+                <button class="btn btn-outline btn-sm" id="btn-logout" onclick="sessionStorage.removeItem('assetcare_user'); sessionStorage.removeItem('id_contrato_ativo'); window.location.href='login.html'" style="padding: 6px 16px; font-size:12px; cursor: pointer;">Sair</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <div
+            style="background-color: white; padding: 30px; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); margin-top: 20px;">
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 15px;">
+                <h2 style="font-size: 24px; color: var(--text-dark);">Clientes Cadastrados</h2>
+                <a href="cadastro-clientes.html" class="btn btn-primary btn-sm">Criar Cliente</a>
+            </div>
+
+            <div id="loading-message">Carregando dados...</div>
+
+            <div id="clients-container">
+                <!-- Grupos inseridos via JS -->
+            </div>
+        </div>
+        <!-- Acesso Rápido para Administrador -->
+        <script>
+            (function(){
+                const uData = sessionStorage.getItem('assetcare_user');
+                if (uData) {
+                    const u = JSON.parse(uData);
+                    if (u.nivel_acesso === 'Administrador') {
+                        document.write(`
+                            <div class="admin-quick-access no-print" style="margin-top: 40px; border-top: 1px dashed var(--border-color); padding-top: 20px;">
+                                <h3 style="font-size: 16px; font-weight: 600; color: var(--text-dark); margin-bottom: 15px;">⚡ Acesso Rápido</h3>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+                                    <a href="estoque-estrategico.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #dcfce7; color: #166534; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Estoque Estratégico</span>
+                                    </a>
+                                    <a href="clientes.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #e0f2fe; color: #0ea5e9; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Gestão de Clientes</span>
+                                    </a>
+                                    <a href="usuarios.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #fef08a; color: #854d0e; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Controle de Acessos</span>
+                                    </a>
+                                </div>
+                            </div>
+                        `);
+                    }
+                }
+            })();
+        </script>
+    </main>
+
+    <footer
+        style="background-color: var(--primary-color); color: white; padding: 20px 0; text-align: center; margin-top: auto;">
+        <div class="container">
+            <p style="font-size: 14px; opacity: 0.8;">&copy; 2026 IHTECH - Todos os direitos reservados.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const container = document.getElementById('clients-container');
+            const loading = document.getElementById('loading-message');
+
+            try {
+                // Busca clientes e usuários em paralelo
+                const [resCli, resUsu] = await Promise.all([
+                    fetch('/api/clientes'),
+                    fetch('/api/usuarios')
+                ]);
+
+                if (!resCli.ok || !resUsu.ok) throw new Error('Erro na comunicação com o servidor');
+
+                const clientesArr = await resCli.json();
+                const usuariosArr = await resUsu.json();
+
+                // Dicionário de usuários por id_cliente
+                const usersByClient = {};
+                usuariosArr.forEach(u => {
+                    if(!usersByClient[u.id_cliente]) usersByClient[u.id_cliente] = [];
+                    usersByClient[u.id_cliente].push(u);
+                });
+
+                // Agrupando clientes por nome_empresa
+                const grouped = {};
+                clientesArr.forEach(c => {
+                    const nome = c.nome_empresa ? c.nome_empresa.trim() : 'Empresa Indefinida';
+                    if (!grouped[nome]) grouped[nome] = [];
+                    grouped[nome].push(c);
+                });
+                
+                // Ordenar nomes de empresa alfabeticamente
+                const sortedCompanyNames = Object.keys(grouped).sort((a,b) => a.localeCompare(b, 'pt-BR'));
+
+                loading.style.display = 'none';
+
+                if (sortedCompanyNames.length === 0) {
+                    container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 30px;">Nenhum cliente cadastrado no banco de dados.</div>';
+                    return;
+                }
+
+                let htmlContent = '';
+
+                sortedCompanyNames.forEach(companyName => {
+                    htmlContent += `
+                        <div style="background-color: white; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0; margin-bottom: 30px; box-shadow: var(--shadow-sm); overflow: hidden;">
+                            <div style="padding: 20px 25px; border-bottom: 1px solid #e2e8f0;">
+                                <h3 style="margin: 0; color: var(--text-dark); font-weight: 600;">${companyName}</h3>
+                            </div>
+                            <div class="table-responsive" style="margin-top: 0; padding: 0 25px 20px 25px;">
+                                <table class="table-clients" style="width: 100%; border-collapse: collapse;">
+                                    <thead>
+                                        <tr style="border-bottom: 2px solid #e2e8f0;">
+                                            <th style="padding: 12px 10px; text-align: left; font-size: 11px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;">ID CLIENTE</th>
+                                            <th style="padding: 12px 10px; text-align: left; font-size: 11px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;">CNPJ</th>
+                                            <th style="padding: 12px 10px; text-align: left; font-size: 11px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;">UNIDADE</th>
+                                            <th style="padding: 12px 10px; text-align: left; font-size: 11px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;">CONTATO (NOME)</th>
+                                            <th style="padding: 12px 10px; text-align: left; font-size: 11px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;">TELEFONE</th>
+                                            <th style="padding: 12px 10px; text-align: left; font-size: 11px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;">E-MAIL</th>
+                                            <th style="padding: 12px 10px; text-align: left; font-size: 11px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px;"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody style="font-size: 13px;">
+                    `;
+
+                    // Ordena as unidades por nome alfabeticamente
+                    const units = grouped[companyName].sort((a,b) => (a.unidade||'').localeCompare(b.unidade||'', 'pt-BR'));
+
+                    units.forEach(u => {
+                        const hasUsers = usersByClient[u.id_cliente] && usersByClient[u.id_cliente].length > 0;
+                        // Simbolo de expadir ou espaço vazio
+                        const iconExt = hasUsers ? `<span style="cursor:pointer; display:inline-block; width: 16px; margin-right: 5px; color: var(--primary-color); font-size: 10px;" id="icon-u-${u.id_cliente}" onclick="toggleRow('row-u-${u.id_cliente}', this)">▶</span>` : `<span style="display:inline-block; width: 16px; margin-right: 5px;"></span>`;
+
+                        htmlContent += `
+                                        <tr style="border-bottom: 1px solid var(--border-color); transition: background-color 0.2s;" onmouseover="this.style.backgroundColor='#f8fafc'" onmouseout="this.style.backgroundColor='transparent'">
+                                            <td style="padding: 14px 10px; font-weight: 600; color: var(--primary-color);">${iconExt}#${u.id_cliente}</td>
+                                            <td style="padding: 14px 10px; color: #64748b;">${u.cnpj || '-'}</td>
+                                            <td style="padding: 14px 10px;">${u.unidade || '-'}</td>
+                                            <td style="padding: 14px 10px;">${u.contato_nome || '-'}</td>
+                                            <td style="padding: 14px 10px; color: #64748b;">${u.contato_telefone || '-'}</td>
+                                            <td style="padding: 14px 10px;"><a href="mailto:${u.contato_email}" style="color: #64748b; text-decoration: none;">${u.contato_email || '-'}</a></td>
+                                            <td style="padding: 14px 10px;"><button class="btn btn-outline btn-sm" onclick="window.location.href='detalhes_cliente_admin.html?id_cliente=${u.id_cliente}&nome=${encodeURIComponent(u.nome_empresa)}&unidade=${encodeURIComponent(u.unidade || '')}'" style="padding: 4px 14px; font-size: 12px; border-radius: 50px; font-weight: 600;">Detalhes</button></td>
+                                        </tr>
+                        `;
+
+                        if (hasUsers) {
+                            htmlContent += `
+                                        <tr id="row-u-${u.id_cliente}" style="display: none; background-color: #f1f5f9;">
+                                            <td colspan="7" style="padding: 20px 40px; border-bottom: 1px solid var(--border-color);">
+                                                <div style="font-size: 11px; font-weight: 700; color: var(--text-dark); margin-bottom: 12px; letter-spacing: 0.5px;">USUÁRIOS CADASTRADOS NESTA UNIDADE</div>
+                                                <table style="width: 100%; border-collapse: collapse; background: white; border-radius: 6px; overflow: hidden; border: 1px solid #e2e8f0;">
+                                                    <tr style="background-color: #e2e8f0; color: var(--text-dark); font-size: 11px;">
+                                                        <th style="padding: 8px 12px; text-align: left;">NOME</th>
+                                                        <th style="padding: 8px 12px; text-align: left;">E-MAIL</th>
+                                                        <th style="padding: 8px 12px; text-align: left;">TELEFONE</th>
+                                                        <th style="padding: 8px 12px; text-align: left;">PERFIL</th>
+                                                    </tr>
+                            `;
+                            usersByClient[u.id_cliente].forEach(usr => {
+                                htmlContent += `
+                                                    <tr style="border-bottom: 1px solid #f1f5f9; font-size: 12px;">
+                                                        <td style="padding: 10px 12px; font-weight: 500;">${usr.nome}</td>
+                                                        <td style="padding: 10px 12px; color: #64748b;">${usr.email}</td>
+                                                        <td style="padding: 10px 12px; color: #64748b;">${usr.telefone || '-'}</td>
+                                                        <td style="padding: 10px 12px;">
+                                                            <span style="background-color: ${usr.nivel_acesso === 'Administrador' ? '#fef08a' : '#e0f2fe'}; color: ${usr.nivel_acesso === 'Administrador' ? '#854d0e' : '#0369a1'}; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600;">
+                                                                ${usr.nivel_acesso}
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                `;
+                            });
+                            htmlContent += `
+                                                </table>
+                                            </td>
+                                        </tr>
+                            `;
+                        }
+                    });
+
+                    htmlContent += `
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = htmlContent;
+
+            } catch (error) {
+                console.error('Erro ao buscar dados:', error);
+                loading.textContent = 'Ocorreu um erro ao carregar os clientes. Verifique se o servidor do Banco de Dados está rodando.';
+                loading.style.color = '#ef4444';
+            }
+        });
+
+        window.toggleRow = function(id, iconElem) {
+            const row = document.getElementById(id);
+            if (row.style.display === 'none') {
+                row.style.display = 'table-row';
+                iconElem.innerHTML = '▼';
+            } else {
+                row.style.display = 'none';
+                iconElem.innerHTML = '▶';
+            }
+        };
+    </script>
+</body>
+
+</html>

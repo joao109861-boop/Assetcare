@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'index.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Onboarding do Ativo (Motor)</title>
+    <!-- Guard de Segurança: Redirecionar Cliente se necessário -->
+    <script>
+        (function(){
+            const uData = sessionStorage.getItem('assetcare_user');
+            if (!uData) {
+                window.location.href = 'login.html';
+                return;
+            }
+            const u = JSON.parse(uData);
+            if (u.nivel_acesso === 'Cliente') {
+                const urlParams = new URLSearchParams(window.location.search);
+                const idAtivo = urlParams.get('id_ativo');
+                window.location.href = `detalhes-ativo-motor.html?id_ativo=${idAtivo || ''}`;
+            }
+        })();
+    </script>
+    <!-- Google Fonts: Montserrat para manter a identidade corporativa/industrial -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    
+    <!-- Bibliotecas para PDF e Chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="assets/js/html2pdf.bundle.min.js"></script>
+    <script src="assets/js/jspdf.umd.min.js"></script>
+    <script src="assets/js/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        /* Estilos aplicáveis durante o PDF Print (Nativo B) */
+        @media print {
+            .no-print, .btn, .navbar, .page-header button { display: none !important; }
+            body { background: white; margin: 0; padding: 0; }
+            .container { max-width: 100% !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
+            .media-grid { page-break-inside: avoid; }
+            /* Esconde as scrollbars se houver tabela */
+            .history-grid-container { overflow: visible !important; max-height: none !important; }
+        }
+        /* Tabela histórica do sensor UI */
+        .history-grid {
+            display: grid;
+            grid-template-columns: repeat(10, 1fr);
+            gap: 2px;
+            font-size: 10px;
+            text-align: center;
+        }
+        .history-value {
+            background-color: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            padding: 2px;
+            border-radius: 2px;
+            color: #334155;
+            font-weight: 600;
+        }
+
+        .onboarding-section {
+            background-color: white; border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm); padding: 24px; margin-bottom: 24px;
+        }
+        .section-title { font-size: 18px; color: var(--text-dark); margin-bottom: 16px; font-weight: 600; border-bottom: 1px solid var(--border-color); padding-bottom: 8px; }
+        
+        /* Grid de Imagens */
+        .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .media-slot {
+            border: 2px dashed var(--border-color); border-radius: var(--radius-md);
+            padding: 12px; display: flex; flex-direction: column; align-items: center; position: relative;
+            background: #f8fafc; text-align: center; justify-content: space-between; min-height: 230px;
+        }
+        .media-slot.has-content { border: 1px solid var(--border-color); background: white; }
+        
+        .media-preview-container { width: 100%; height: 160px; background: #e2e8f0; border-radius: var(--radius-sm); margin-bottom: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+        .media-preview-container img, .media-preview-container video { width: 100%; height: 100%; object-fit: cover; }
+        .media-placeholder { color: var(--text-muted); font-size: 13px; font-weight: 500; }
+        
+        .media-actions { display: flex; gap: 8px; position: absolute; top: 18px; right: 18px; }
+        .btn-media-action {
+            background: rgba(255, 255, 255, 0.9); border: 1px solid #cbd5e1; border-radius: 4px;
+            width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text-dark); transition: all 0.2s;
+        }
+        .btn-media-action:hover { background: white; border-color: var(--primary-color); color: var(--primary-color); }
+        .btn-media-action.danger:hover { border-color: #ef4444; color: #ef4444; }
+
+        .media-comment-input {
+            width: 100%; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            font-size: 12px; font-family: inherit; resize: none; margin-bottom: 8px; min-height: 50px;
+        }
+
+        .btn-add-slot {
+            width: 100%; height: 100%; min-height: 230px; border: 2px dashed #94a3b8; border-radius: var(--radius-md);
+            background: transparent; color: #64748b; font-size: 24px; cursor: pointer; transition: all 0.2s;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-weight: 500;
+        }
+        .btn-add-slot:hover { border-color: var(--primary-color); color: var(--primary-color); background: #f0f9ff; }
+        .btn-add-slot span { font-size: 14px; }
+
+        /* Comment History */
+        .history-list { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
+        .history-item { padding: 16px; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+        .history-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+        .history-author { font-weight: 600; color: var(--primary-color); }
+        .history-text { font-size: 14px; color: var(--text-dark); white-space: pre-wrap; line-height: 1.5; }
+
+        .file-upload-label { cursor: pointer; display: inline-block; padding: 6px 12px; background: var(--primary-color); color: white; border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; }
+        
+        /* Modal Viewer */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000;
+            display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-content { max-width: 90%; max-height: 90%; border-radius: var(--radius-md); background: white; padding: 10px; position: relative; }
+        .modal-content img, .modal-content video { max-width: 100%; max-height: 80vh; display: block; border-radius: var(--radius-sm); }
+        .btn-close-modal { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.5); border: none; color: white; font-size: 24px; cursor: pointer; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; z-index: 10; transition: background 0.2s; }
+        .btn-close-modal:hover { background: rgba(239, 68, 68, 0.9); }
+
+        /* ── Seção de Arquivos (Datasheet & Plaqueta) ── */
+        .card-arquivos {
+            margin: 0;
+            padding-top: 0;
+            border-top: none;
+        }
+        .arquivo-secao {
+            margin-bottom: 20px;
+        }
+        .arquivo-secao:last-child {
+            margin-bottom: 0;
+        }
+        .arquivo-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .arquivo-header span {
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-upload-label {
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #f1f5f9;
+            color: var(--primary-color);
+            transition: all 0.2s ease;
+        }
+        .btn-upload-label:hover {
+            background: var(--primary-color);
+            color: white;
+            transform: scale(1.05);
+        }
+        .arquivo-lista {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .arquivo-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            transition: border-color 0.2s;
+        }
+        .arquivo-item:hover {
+            border-color: #cbd5e1;
+        }
+        .arquivo-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 0;
+        }
+        .arquivo-nome {
+            color: var(--text-dark);
+            text-decoration: none;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 11px;
+        }
+        .arquivo-nome:hover {
+            color: var(--primary-color);
+            text-decoration: underline;
+        }
+        .arquivo-acoes {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-arq-delete {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #ef4444;
+            padding: 2px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            opacity: 0.6;
+        }
+        .btn-arq-delete:hover {
+            opacity: 1;
+            background: #fee2e2;
+        }
+        .thumbnail-preview {
+            width: 24px;
+            height: 24px;
+            border-radius: 4px;
+            object-fit: cover;
+            border: 1px solid #cbd5e1;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .thumbnail-preview:hover {
+            transform: scale(2);
+            z-index: 10;
+        }
+        .btn-ver-mini {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px;
+            transition: all 0.2s;
+            border-radius: 4px;
+        }
+        .btn-ver-mini:hover {
+            background: #eff6ff;
+            color: var(--primary-hover);
+        }
+
+        /* Visualizador de Mídia (Lightbox / Iframe) */
+        .modal-overlay#modal-visualizador {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75) !important;
+            backdrop-filter: blur(5px);
+            z-index: 2100;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .modal-overlay#modal-visualizador.active {
+            display: flex !important;
+            opacity: 1 !important;
+        }
+        .modal-overlay#modal-visualizador .modal-box {
+            max-width: 90vw;
+            width: auto;
+            background: transparent;
+            box-shadow: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 22px;
+            cursor: pointer;
+            color: var(--text-muted);
+            line-height: 1;
+            padding: 0 4px;
+        }
+
+        /* ── Seção de Ativos Compatíveis no Estoque ── */
+        .compativel-section {
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 1px dashed var(--border-color);
+        }
+        .compativel-titulo {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .compativel-lista {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .compativel-card-item {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
+            transition: all 0.2s ease;
+        }
+        .compativel-card-item.estoque-zero {
+            background: #fff5f5;
+            border-color: #fee2e2;
+        }
+        .compativel-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .compativel-badge-codigo {
+            font-size: 12px;
+            font-weight: 700;
+            color: white;
+            background: var(--primary-color);
+            padding: 4px 10px;
+            border-radius: 50px;
+            letter-spacing: 0.05em;
+        }
+        .compativel-card-item.estoque-zero .compativel-badge-codigo {
+            background: #ef4444;
+        }
+        .compativel-info-basica {
+            font-size: 13px;
+            color: var(--text-dark);
+            font-weight: 500;
+        }
+        .compativel-alerta-zero {
+            font-size: 11px;
+            font-weight: 700;
+            color: #ef4444;
+            letter-spacing: 0.05em;
+            background: #fee2e2;
+            padding: 2px 8px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-left: 6px;
+        }
+        .btn-expand-compativel {
+            font-size: 11px;
+            color: var(--primary-color);
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 4px 8px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        .btn-expand-compativel:hover {
+            background: rgba(14, 165, 233, 0.08);
+        }
+        .compativel-card-item.estoque-zero .btn-expand-compativel {
+            color: #ef4444;
+        }
+        .compativel-card-item.estoque-zero .btn-expand-compativel:hover {
+            background: rgba(239, 68, 68, 0.08);
+        }
+        .compativel-detalhes-tabela {
+            display: none;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px dashed rgba(14, 165, 233, 0.2);
+        }
+        .compativel-card-item.estoque-zero .compativel-detalhes-tabela {
+            border-top-color: rgba(239, 68, 68, 0.2);
+        }
+        .compativel-detalhes-tabela.show {
+            display: block;
+        }
+        .tbl-detalhes-compativel {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            color: var(--text-dark);
+        }
+        .tbl-detalhes-compativel td {
+            padding: 6px 8px;
+            border-bottom: 1px solid rgba(226, 232, 240, 0.6);
+        }
+        .tbl-detalhes-compativel tr:last-child td {
+            border-bottom: none;
+        }
+        .tbl-detalhes-compativel td.label-det {
+            font-weight: 600;
+            color: var(--text-muted);
+            width: 35%;
+        }
+
+
+        /* ── Modal Plaqueta Scanner (Camera OCR) ── */
+        #modal-plaqueta-scanner {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.82);
+            backdrop-filter: blur(8px);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        #modal-plaqueta-scanner.active {
+            display: flex !important;
+            opacity: 1;
+        }
+        .plaqueta-modal-box {
+            background: #0f172a;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 560px;
+            max-height: 92vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(99,102,241,0.15);
+            scrollbar-width: thin;
+            scrollbar-color: rgba(99,102,241,0.3) transparent;
+        }
+        .plaqueta-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 20px 14px;
+            border-bottom: 1px solid rgba(99,102,241,0.2);
+        }
+        .plaqueta-modal-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #f1f5f9;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .plaqueta-modal-title .badge-ai {
+            font-size: 10px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 50px;
+            letter-spacing: 0.05em;
+        }
+        .btn-close-plaqueta {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #94a3b8;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            line-height: 1;
+        }
+        .btn-close-plaqueta:hover {
+            background: rgba(239,68,68,0.2);
+            border-color: rgba(239,68,68,0.4);
+            color: #ef4444;
+        }
+        .plaqueta-modal-body {
+            padding: 18px 20px;
+        }
+        /* Camera view */
+        .plaqueta-camera-view {
+            width: 100%;
+            aspect-ratio: 16/9;
+            background: #020617;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+            border: 1px solid rgba(99,102,241,0.25);
+            margin-bottom: 14px;
+        }
+        #plaqueta-video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        #plaqueta-canvas { display: none; }
+        #plaqueta-img-preview {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: none;
+        }
+        .camera-placeholder-msg {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #475569;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 500;
+            text-align: center;
+        }
+        .camera-placeholder-msg svg { opacity: 0.4; }
+        /* Camera frame guide overlay */
+        .camera-frame-guide {
+            position: absolute;
+            inset: 12px;
+            border: 2px dashed rgba(99,102,241,0.5);
+            border-radius: 6px;
+            pointer-events: none;
+            display: none;
+        }
+        .camera-frame-guide.active { display: block; }
+        .corner-mark {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            border-color: #6366f1;
+            border-style: solid;
+        }
+        .corner-mark.tl { top: -2px; left: -2px; border-width: 3px 0 0 3px; }
+        .corner-mark.tr { top: -2px; right: -2px; border-width: 3px 3px 0 0; }
+        .corner-mark.bl { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; }
+        .corner-mark.br { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; }
+        /* Scan animation */
+        @keyframes plaqueta-scan-line {
+            0% { top: 12px; opacity: 0.8; }
+            50% { opacity: 1; }
+            100% { top: calc(100% - 12px); opacity: 0.8; }
+        }
+        .scan-line {
+            position: absolute;
+            left: 12px;
+            right: 12px;
+            height: 2px;
+            background: linear-gradient(to right, transparent, #6366f1, #8b5cf6, #6366f1, transparent);
+            box-shadow: 0 0 8px rgba(99,102,241,0.8);
+            animation: plaqueta-scan-line 2s ease-in-out infinite;
+            display: none;
+            border-radius: 1px;
+        }
+        .scan-line.active { display: block; }
+        /* Controls row */
+        .plaqueta-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .btn-plaqueta {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            font-family: 'Montserrat', sans-serif;
+        }
+        .btn-plaqueta.primary {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            box-shadow: 0 4px 12px rgba(99,102,241,0.35);
+        }
+        .btn-plaqueta.primary:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 6px 16px rgba(99,102,241,0.4); }
+        .btn-plaqueta.secondary {
+            background: rgba(255,255,255,0.06);
+            color: #94a3b8;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .btn-plaqueta.secondary:hover { background: rgba(255,255,255,0.1); color: #cbd5e1; }
+        .btn-plaqueta.success {
+            background: linear-gradient(135deg, #059669, #10b981);
+            color: white;
+            box-shadow: 0 4px 12px rgba(16,185,129,0.3);
+        }
+        .btn-plaqueta.success:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-plaqueta:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+        /* Divider */
+        .plaqueta-divider {
+            text-align: center;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 600;
+            margin: 0 0 14px;
+            position: relative;
+        }
+        .plaqueta-divider::before, .plaqueta-divider::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            width: 42%;
+            height: 1px;
+            background: rgba(255,255,255,0.06);
+        }
+        .plaqueta-divider::before { left: 0; }
+        .plaqueta-divider::after { right: 0; }
+        /* Upload zone */
+        .plaqueta-upload-zone {
+            background: rgba(255,255,255,0.03);
+            border: 1px dashed rgba(99,102,241,0.3);
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 14px;
+            color: #64748b;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .plaqueta-upload-zone:hover {
+            background: rgba(99,102,241,0.05);
+            border-color: rgba(99,102,241,0.5);
+            color: #a5b4fc;
+        }
+        /* Status/loading */
+        .plaqueta-status {
+            background: rgba(99,102,241,0.08);
+            border: 1px solid rgba(99,102,241,0.2);
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: none;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+            color: #c7d2fe;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .plaqueta-status.active { display: flex; }
+        @keyframes plaqueta-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .spinner-ring {
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(99,102,241,0.2);
+            border-top-color: #6366f1;
+            border-radius: 50%;
+            animation: plaqueta-spin 0.8s linear infinite;
+            flex-shrink: 0;
+        }
+        /* Results panel */
+        .plaqueta-results {
+            display: none;
+            margin-bottom: 14px;
+        }
+        .plaqueta-results.active { display: block; }
+        .plaqueta-results-title {
+            font-size: 11px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 10px;
+        }
+        .plaqueta-field-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 220px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .plaqueta-field-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+        .plaqueta-field-item.found {
+            background: rgba(16, 185, 129, 0.08);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+        .plaqueta-field-item.not-found {
+            background: rgba(100, 116, 139, 0.06);
+            border: 1px solid rgba(100, 116, 139, 0.15);
+            opacity: 0.6;
+        }
+        .plaqueta-field-icon {
+            font-size: 14px;
+            flex-shrink: 0;
+            width: 18px;
+            text-align: center;
+        }
+        .plaqueta-field-name {
+            color: #94a3b8;
+            font-weight: 600;
+            width: 130px;
+            flex-shrink: 0;
+        }
+        .plaqueta-field-value {
+            color: #e2e8f0;
+            font-weight: 700;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .plaqueta-field-value.muted { color: #475569; font-weight: 500; }
+        /* Action buttons at bottom */
+        .plaqueta-action-row {
+            display: none;
+            gap: 10px;
+            padding-top: 4px;
+        }
+        .plaqueta-action-row.active { display: flex; }
+        /* Tip note */
+        .plaqueta-tip {
+            font-size: 11px;
+            color: #475569;
+            line-height: 1.5;
+            margin-bottom: 14px;
+            padding: 8px 10px;
+            background: rgba(99,102,241,0.05);
+            border-radius: 6px;
+            border-left: 3px solid rgba(99,102,241,0.3);
+        }
+        /* Btn Ler Plaqueta no header */
+        .btn-ler-plaqueta {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 14px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 2px 8px rgba(99,102,241,0.35);
+            font-family: 'Montserrat', sans-serif;
+            white-space: nowrap;
+        }
+        .btn-ler-plaqueta:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(99,102,241,0.45); }
+        .btn-ler-plaqueta:active { transform: translateY(0); }
+
+    </style>
+</head>
+
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <script>
+                    (function(){
+                        const uData = sessionStorage.getItem('assetcare_user');
+                        if (uData) {
+                            const u = JSON.parse(uData);
+                            document.currentScript.insertAdjacentHTML('beforebegin', `
+                                <span style="font-size: 14px; font-weight: 600; color: var(--text-dark); margin-right: 16px;">Olá, ${u.nome}</span>
+                                <a href="${u.nivel_acesso === 'Administrador' ? 'dashboard-admin.html' : 'dashboard-cliente.html'}" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white; display:flex; align-items:center; justify-content:center; text-decoration:none; margin-right: 8px;">Painel</a>
+                            `);
+                        }
+                    })();
+                </script>
+                <button class="btn btn-outline btn-sm" id="btn-logout" onclick="sessionStorage.removeItem('assetcare_user'); sessionStorage.removeItem('id_contrato_ativo'); window.location.href='login.html'" style="padding: 6px 16px; font-size:12px; cursor: pointer;">Sair</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content" style="max-width: 1000px; padding-bottom: 60px;">
+        <div class="page-header" style="margin-bottom: 24px;">
+            <div>
+                <p style="font-size:13px; color:var(--text-muted); font-weight:500; margin-bottom:2px;" id="ativo-info">Carregando informações...</p>
+                <h1 class="page-title">Onboarding e Vistoria - Motor Elétrico</h1>
+            </div>
+            <button onclick="window.history.back()" class="btn btn-outline" style="text-decoration:none;">
+                ← Voltar
+            </button>
+        </div>
+
+        <form id="onboarding-form">
+            <!-- Informações Gerais do Ativo -->
+            <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-bottom: 24px;">
+                <h3 style="margin:0 0 4px 0; font-size: 16px; color: var(--text-dark); font-weight: 700;" id="info-tag-label">Ativo TAG: Carregando...</h3>
+                <p style="margin: 0; font-size: 14px; color: var(--text-muted);" id="info-desc-label">Descrição: Carregando detalhes do ativo...</p>
+            </div>
+
+            <!-- Monitoramento Preditivo (Surgirá Apenas se Preditivo = Sim) -->
+            <div class="onboarding-section" id="secao-preditivo" style="display: none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
+                    <h2 class="section-title" style="margin-bottom:0; border-bottom:none;">Monitoramento Preditivo Dinâmico</h2>
+                    <span style="font-size:12px; color:var(--text-muted);" id="preditivo-counter">0 Variáveis</span>
+                </div>
+                <!-- 2 por linha máximo -->
+                <div class="media-grid" id="container-preditivo" style="grid-template-columns: 1fr 1fr;">
+                    <!-- DYNAMIC SLOTS -->
+                </div>
+            </div>
+
+            <!-- Características do Ativo -->
+            <div class="onboarding-section" id="secao-caracteristicas" style="display: block;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom: 16px;">
+                    <h2 class="section-title" style="margin-bottom:0; border-bottom:none;">Características do Ativo</h2>
+                    <button type="button" class="btn-ler-plaqueta no-print" id="btn-abrir-plaqueta-scanner" onclick="window.abrirPlaquetaScanner()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        Ler Plaqueta — Câmera ou Upload
+                    </button>
+                </div>
+
+                <!-- Área Isolada de Fabricante, Modelo e Aplicação (3 Linhas) -->
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-lg); padding: 20px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 16px;">
+                    <!-- Linha 1: Fabricante e Modelo -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px;">
+                        <div>
+                            <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--text-dark);">Fabricante</label>
+                            <select id="carac-fabricante" class="form-control" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 13px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                            </select>
+                            <input type="text" id="carac-fabricante-custom" class="form-control" placeholder="Digitar novo fabricante..." style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 13px; margin-top: 8px; display: none;">
+                        </div>
+                        <div>
+                            <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--text-dark);">Modelo</label>
+                            <select id="carac-modelo" class="form-control" style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 13px;" required disabled>
+                                <option value="" disabled selected>Selecione o fabricante...</option>
+                            </select>
+                            <input type="text" id="carac-modelo-custom" class="form-control" placeholder="Digitar novo modelo..." style="width: 100%; padding: 8px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 13px; margin-top: 8px; display: none;">
+                        </div>
+                    </div>
+                    <!-- Linha 2: Aplicação e Categoria de Mercado -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; border-top: 1px solid #e2e8f0; padding-top: 14px;">
+                        <div>
+                            <span style="font-size: 11px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Aplicação</span>
+                            <span id="lbl-aplicacao" style="font-size: 14px; font-weight: 700; color: var(--primary-color);">--</span>
+                            <input type="text" id="carac-aplicacao-custom" class="form-control" placeholder="Digitar aplicação..." style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 13px; display: none;">
+                        </div>
+                        <div>
+                            <span style="font-size: 11px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Categoria de Mercado</span>
+                            <span id="lbl-categoria" style="font-size: 14px; font-weight: 700; color: var(--primary-color);">--</span>
+                            <input type="text" id="carac-categoria-custom" class="form-control" placeholder="Digitar categoria de mercado..." style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 13px; display: none;">
+                        </div>
+                    </div>
+                    <!-- Linha 3: Carcaça Informativa -->
+                    <div style="font-size: 11px; color: var(--text-muted); font-weight: 500; border-top: 1px solid #e2e8f0; padding-top: 10px;">
+                        💡 A <strong>Carcaça (frame) IEC ou NEMA</strong> (Características Mecânicas abaixo) será preenchida automaticamente ao selecionar o modelo.
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; margin-bottom: 20px;">
+                    
+                    <!-- Elétricas -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-md); padding: 16px;">
+                        <h3 style="font-size: 14px; font-weight: 600; color: var(--primary-color); margin-bottom: 12px; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">1 - Características Elétricas</h3>
+                        
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Potência nominal</label>
+                            <div style="display: flex; gap: 8px;">
+                                <input type="number" id="carac-potencia" class="form-control" style="flex: 1; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <select id="carac-potencia-unid" class="form-control" style="width: 70px; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;">
+                                    <option value="kW">kW</option>
+                                    <option value="cv">cv</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Velocidade nominal (rpm)</label>
+                            <select id="carac-velocidade" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="3600">2 polos ≈ 3600 rpm</option>
+                                <option value="1800">4 polos ≈ 1800 rpm</option>
+                                <option value="1200">6 polos ≈ 1200 rpm</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Frequência</label>
+                            <select id="carac-frequencia" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="50Hz">50 Hz</option>
+                                <option value="60Hz">60 Hz</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Tensão de alimentação e ligação</label>
+                            <select id="carac-tensao" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="220V">220V</option>
+                                <option value="380V">380V</option>
+                                <option value="440V">440V</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Corrente nominal (In)</label>
+                            <div style="display: flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 4px; background: white; overflow: hidden;">
+                                <input type="number" step="0.01" id="carac-corrente" style="flex: 1; padding: 6px 8px; border: none; outline: none; font-size: 12px; min-width: 0;" required>
+                                <span style="font-size: 12px; color: #64748b; font-weight: 600; padding: 0 10px; background: #f1f5f9; border-left: 1px solid var(--border-color); display: flex; align-items: center;">A</span>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Fator de potência (cos φ)</label>
+                            <input type="number" step="0.01" id="carac-fator" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Classe de isolamento</label>
+                            <select id="carac-classe" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="B (80 K)">B (80 K)</option>
+                                <option value="F (105 K)">F (105 K)</option>
+                                <option value="H (125 K)">H (125 K)</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <div style="display: flex; gap: 8px;">
+                                <div style="flex: 0 0 40%;">
+                                    <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px; white-space: nowrap;">Grau de Proteção</label>
+                                    <select id="carac-grau-protecao-sn" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                        <option value="" disabled selected>Selecione...</option>
+                                        <option value="Sim">Sim</option>
+                                        <option value="Não">Não</option>
+                                    </select>
+                                </div>
+                                <div style="flex: 1; display: none;" id="container-grau-protecao-ip">
+                                    <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px; white-space: nowrap;">Grau de Proteção (IP)</label>
+                                    <select id="carac-ip" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;">
+                                        <option value="" disabled selected>Selecione...</option>
+                                        <option value="IP20">IP20</option>
+                                        <option value="IP44">IP44</option>
+                                        <option value="IP54">IP54</option>
+                                        <option value="IP65">IP65</option>
+                                        <option value="IP66">IP66</option>
+                                        <option value="IP67">IP67</option>
+                                        <option value="IP68">IP68</option>
+                                        <option value="IP69K">IP69K</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Cabo de alimentação</label>
+                            <div style="display: flex; flex-direction: column; gap: 8px;">
+                                <div style="display: flex; gap: 8px;">
+                                    <select id="carac-cabo-vias" class="form-control" style="flex: 1; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                        <option value="" disabled selected>Vias...</option>
+                                        <option value="1">1 via</option>
+                                        <option value="2">2 vias</option>
+                                        <option value="3">3 vias</option>
+                                        <option value="4">4 vias</option>
+                                        <option value="6">6 vias</option>
+                                        <option value="8">8 vias</option>
+                                    </select>
+                                    <select id="carac-cabo-bitola" class="form-control" style="flex: 1; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                        <option value="" disabled selected>Bitola...</option>
+                                        <option value="1,5">1,5 mm²</option>
+                                        <option value="2,5">2,5 mm²</option>
+                                        <option value="4">4 mm²</option>
+                                        <option value="6">6 mm²</option>
+                                        <option value="10">10 mm²</option>
+                                        <option value="16">16 mm²</option>
+                                        <option value="25">25 mm²</option>
+                                        <option value="35">35 mm²</option>
+                                        <option value="50">50 mm²</option>
+                                        <option value="70">70 mm²</option>
+                                        <option value="95">95 mm²</option>
+                                        <option value="120">120 mm²</option>
+                                        <option value="150">150 mm²</option>
+                                        <option value="185">185 mm²</option>
+                                        <option value="240">240 mm²</option>
+                                        <option value="300">300 mm²</option>
+                                        <option value="400">400 mm²</option>
+                                        <option value="500">500 mm²</option>
+                                        <option value="630">630 mm²</option>
+                                    </select>
+                                </div>
+                                <select id="carac-cabo-malha" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                    <option value="" disabled selected>Malha...</option>
+                                    <option value="Sim">Com malha</option>
+                                    <option value="Não">Sem malha</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Condutor Interno -->
+                        <div style="border:1px solid #e2e8f0; border-radius: 4px; padding: 12px; background: white; margin-top: 12px;">
+                            <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 10px; color: var(--primary-color);">Condutor Interno</label>
+                            
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Material Condutor</label>
+                                <input type="text" id="carac-material-condutor" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" placeholder="Ex: Cobre" required>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Bitola do Fio (AWG)</label>
+                                <input type="number" min="1" max="999" id="carac-bitola-fio" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" placeholder="Ex: 18" onkeypress="return event.charCode >= 48 && event.charCode <= 57" oninput="if(this.value.length > 3) this.value = this.value.slice(0,3);" required>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Classe Térmica</label>
+                                <input type="text" id="carac-classe-termica" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" placeholder="Ex: 180°C (Classe H)" required>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Tipo de Fio (Isolamento)</label>
+                                <input type="text" id="carac-tipo-fio" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" placeholder="Ex: Esmaltado" required>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Verniz de Impregnação</label>
+                                <input type="text" id="carac-verniz-impregnacao" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" placeholder="Ex: Poliéster" required>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Quantidade de Bobinas</label>
+                                <input type="text" id="carac-quantidade-bobinas" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" placeholder="Ex: 36" required>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Número de Voltas por Bobina</label>
+                                <input type="text" id="carac-voltas-por-bobina" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" placeholder="Ex: 50" required>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Quantidade Estimada</label>
+                                <div style="display: flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 4px; background: white; overflow: hidden;">
+                                    <input type="number" step="0.1" min="0" id="carac-quantidade-estimada" style="flex: 1; padding: 6px 8px; border: none; outline: none; font-size: 12px; min-width: 0;" placeholder="Ex: 4.5" required>
+                                    <span style="font-size: 12px; color: #64748b; font-weight: 600; padding: 0 10px; background: #f1f5f9; border-left: 1px solid var(--border-color); display: flex; align-items: center;">kg</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Mecânicas -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-md); padding: 16px;">
+                        <h3 style="font-size: 14px; font-weight: 600; color: var(--primary-color); margin-bottom: 12px; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">2 - Características Mecânicas</h3>
+                        
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Carcaça (frame) IEC ou NEMA</label>
+                            <input type="text" id="carac-carcaca" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required placeholder="Ex: IEC 132M">
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Dimensões dos pés (A, B, C, D) - mm</label>
+                            <input type="text" id="carac-pes" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required placeholder="Ex: 216 x 140 x 89 x 140">
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Distância furos (Axial)</label>
+                            <div style="display: flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 4px; background: white; overflow: hidden;">
+                                <input type="number" id="carac-furos-axial" style="flex: 1; padding: 6px 8px; border: none; outline: none; font-size: 12px; min-width: 0;" required>
+                                <span style="font-size: 12px; color: #64748b; font-weight: 600; padding: 0 10px; background: #f1f5f9; border-left: 1px solid var(--border-color); display: flex; align-items: center;">mm</span>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Distância furos (Radial)</label>
+                            <div style="display: flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 4px; background: white; overflow: hidden;">
+                                <input type="number" id="carac-furos-radial" style="flex: 1; padding: 6px 8px; border: none; outline: none; font-size: 12px; min-width: 0;" required>
+                                <span style="font-size: 12px; color: #64748b; font-weight: 600; padding: 0 10px; background: #f1f5f9; border-left: 1px solid var(--border-color); display: flex; align-items: center;">mm</span>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Diâmetro do Eixo</label>
+                            <div style="display: flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 4px; background: white; overflow: hidden;">
+                                <input type="number" id="carac-eixo-diametro" style="flex: 1; padding: 6px 8px; border: none; outline: none; font-size: 12px; min-width: 0;" required>
+                                <span style="font-size: 12px; color: #64748b; font-weight: 600; padding: 0 10px; background: #f1f5f9; border-left: 1px solid var(--border-color); display: flex; align-items: center;">mm</span>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Comprimento do Eixo</label>
+                            <div style="display: flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 4px; background: white; overflow: hidden;">
+                                <input type="number" id="carac-eixo-comprimento" style="flex: 1; padding: 6px 8px; border: none; outline: none; font-size: 12px; min-width: 0;" required>
+                                <span style="font-size: 12px; color: #64748b; font-weight: 600; padding: 0 10px; background: #f1f5f9; border-left: 1px solid var(--border-color); display: flex; align-items: center;">mm</span>
+                            </div>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Rolamento Dianteiro</label>
+                            <input type="text" id="carac-rolamento-dianteiro" maxlength="10" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required placeholder="Max 10 caracteres">
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Rolamento Traseiro</label>
+                            <input type="text" id="carac-rolamento-traseiro" maxlength="10" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required placeholder="Max 10 caracteres">
+                        </div>
+
+                        <div style="margin-bottom: 10px; border: 1px solid #e2e8f0; border-radius: var(--radius-sm); padding: 12px; background: white;">
+                            <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 12px; color: var(--primary-color);">Caixa de Ligação</label>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Posição</label>
+                                <select id="carac-caixa-posicao" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                    <option value="" disabled selected>Selecione...</option>
+                                    <option value="Superior">Superior</option>
+                                    <option value="Lateral">Lateral</option>
+                                </select>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Dimensões</label>
+                                <div style="display: flex; flex-direction: column; gap: 8px;">
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <span style="font-size: 12px; font-weight: 500; width: 80px; color: var(--text-dark);">Altura</span>
+                                        <div style="display: flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 4px; overflow: hidden; width: 120px;">
+                                            <input type="number" id="carac-caixa-altura" placeholder="Altura" oninput="if(this.value.length > 3) this.value = this.value.slice(0,3);" style="flex: 1; padding: 6px 8px; border: none; outline: none; font-size: 12px; min-width: 0;" required>
+                                            <span style="font-size: 12px; color: #64748b; font-weight: 600; padding: 0 8px; background: #f1f5f9; border-left: 1px solid var(--border-color); display: flex; align-items: center;">mm</span>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <span style="font-size: 12px; font-weight: 500; width: 80px; color: var(--text-dark);">Largura</span>
+                                        <div style="display: flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 4px; overflow: hidden; width: 120px;">
+                                            <input type="number" id="carac-caixa-largura" placeholder="Largura" oninput="if(this.value.length > 3) this.value = this.value.slice(0,3);" style="flex: 1; padding: 6px 8px; border: none; outline: none; font-size: 12px; min-width: 0;" required>
+                                            <span style="font-size: 12px; color: #64748b; font-weight: 600; padding: 0 8px; background: #f1f5f9; border-left: 1px solid var(--border-color); display: flex; align-items: center;">mm</span>
+                                        </div>
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <span style="font-size: 12px; font-weight: 500; width: 80px; color: var(--text-dark);">Profundidade</span>
+                                        <div style="display: flex; align-items: stretch; border: 1px solid var(--border-color); border-radius: 4px; overflow: hidden; width: 120px;">
+                                            <input type="number" id="carac-caixa-profundidade" placeholder="Profund." oninput="if(this.value.length > 3) this.value = this.value.slice(0,3);" style="flex: 1; padding: 6px 8px; border: none; outline: none; font-size: 12px; min-width: 0;" required>
+                                            <span style="font-size: 12px; color: #64748b; font-weight: 600; padding: 0 8px; background: #f1f5f9; border-left: 1px solid var(--border-color); display: flex; align-items: center;">mm</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Quantidade de Terminais</label>
+                                <select id="carac-caixa-terminais" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                    <option value="" disabled selected>Selecione...</option>
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                    <option value="6">6</option>
+                                    <option value="9">9</option>
+                                    <option value="12">12</option>
+                                </select>
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Medida do terminal</label>
+                                <select id="carac-caixa-medida-terminal" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                    <option value="" disabled selected>Selecione...</option>
+                                    <option value="M4">M4</option>
+                                    <option value="M6">M6</option>
+                                    <option value="M8">M8</option>
+                                    <option value="M10">M10</option>
+                                    <option value="M12">M12</option>
+                                </select>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Processo -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-md); padding: 16px;">
+                        <h3 style="font-size: 14px; font-weight: 600; color: var(--primary-color); margin-bottom: 12px; border-bottom: 1px solid #cbd5e1; padding-bottom: 6px;">3 - Características do Processo</h3>
+                        
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Tipo de conexão</label>
+                            <select id="carac-conexao" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="Polia">Polia</option>
+                                <option value="Acoplamento">Acoplamento</option>
+                                <option value="Engrenagem">Engrenagem</option>
+                                <option value="Coroa">Coroa</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Sentido de rotação</label>
+                            <select id="carac-rotacao" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="Horário">Horário</option>
+                                <option value="Anti-Horário">Anti-Horário</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Tipo de montagem</label>
+                            <select id="carac-montagem" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="B3">B3</option>
+                                <option value="B5">B5</option>
+                                <option value="B14">B14</option>
+                                <option value="V1">V1</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Fixação</label>
+                            <select id="carac-fixacao" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="Pé">Pé</option>
+                                <option value="Flange">Flange</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Posição</label>
+                            <select id="carac-posicao" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="Horizontal">Horizontal</option>
+                                <option value="Vertical">Vertical</option>
+                            </select>
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Equipamento Movido</label>
+                            <select id="carac-equipamento-movido" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="Bomba">Bomba</option>
+                                <option value="Compressor">Compressor</option>
+                                <option value="Ventilador">Ventilador</option>
+                                <option value="Esteira">Esteira</option>
+                                <option value="Rosca">Rosca</option>
+                                <option value="Elevador">Elevador</option>
+                                <option value="Misturador">Misturador</option>
+                                <option value="Moinho">Moinho</option>
+                                <option value="Redutor">Redutor</option>
+                                <option value="Centrífuga">Centrífuga</option>
+                                <option value="Outra">+ Criar Novo</option>
+                            </select>
+                            <input type="text" id="carac-equipamento-movido-custom" class="form-control" placeholder="Digitar novo equipamento..." style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px; margin-top: 8px; display: none;">
+                        </div>
+
+                        <div style="margin-bottom: 10px;">
+                            <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Tipo de partida</label>
+                            <select id="carac-partida" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" required>
+                                <option value="" disabled selected>Selecione...</option>
+                                <option value="Direta">Direta</option>
+                                <option value="Estrela-Triângulo">Estrela-Triângulo</option>
+                                <option value="Soft-Starter">Soft-Starter</option>
+                                <option value="Inversor de frequência">Inversor de frequência</option>
+                            </select>
+                        </div>
+
+                        <!-- Campos Condicionais do Inversor de Frequência -->
+                        <div id="container-inversor-campos" style="display: none; border: 1px dashed var(--primary-color); border-radius: 4px; padding: 12px; background: rgba(14, 165, 233, 0.04); margin-top: 10px; margin-bottom: 10px;">
+                            <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 10px; color: var(--primary-color);">Dados do Inversor de Frequência</label>
+                            
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Fabricante do Inversor</label>
+                                <select id="carac-inversor-fabricante" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;">
+                                    <option value="" disabled selected>Selecione...</option>
+                                    <option value="WEG">WEG</option>
+                                    <option value="Siemens">Siemens</option>
+                                    <option value="ABB">ABB</option>
+                                    <option value="Schneider">Schneider</option>
+                                    <option value="Danfoss">Danfoss</option>
+                                    <option value="Lenze">Lenze</option>
+                                    <option value="Delta">Delta</option>
+                                    <option value="Outra">+ Criar Novo</option>
+                                </select>
+                                <input type="text" id="carac-inversor-fabricante-custom" class="form-control" placeholder="Digitar novo fabricante..." style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px; margin-top: 8px; display: none;">
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Modelo do Inversor</label>
+                                <select id="carac-inversor-modelo" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;" disabled>
+                                    <option value="" disabled selected>Selecione o fabricante...</option>
+                                </select>
+                                <input type="text" id="carac-inversor-modelo-custom" class="form-control" placeholder="Digitar novo modelo..." style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px; margin-top: 8px; display: none;">
+                            </div>
+
+                            <div style="margin-bottom: 10px;">
+                                <label style="font-size: 12px; font-weight: 500; display: block; margin-bottom: 4px;">Tipo de Comunicação</label>
+                                <select id="carac-inversor-comunicacao" class="form-control" style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px;">
+                                    <option value="" disabled selected>Selecione...</option>
+                                    <option value="Analógico">Analógico</option>
+                                    <option value="Potenciômetro">Potenciômetro</option>
+                                    <option value="Profibus">Profibus</option>
+                                    <option value="Profinet">Profinet</option>
+                                    <option value="Modbus">Modbus</option>
+                                    <option value="Outra">+ Criar Novo</option>
+                                </select>
+                                <input type="text" id="carac-inversor-comunicacao-custom" class="form-control" placeholder="Digitar novo tipo de comunicação..." style="width: 100%; padding: 6px; border: 1px solid var(--border-color); border-radius: 4px; font-size: 12px; margin-top: 8px; display: none;">
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Ativos Compatíveis em Estoque Estratégico -->
+                <div class="compativel-section" id="secao-ativos-compativeis" style="display: none; margin-bottom: 20px;">
+                    <div class="compativel-titulo">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                        Ativos Sobressalentes Compatíveis em Estoque
+                    </div>
+                    <div class="compativel-lista" id="ativos-compativeis-lista">
+                        <!-- Gerado dinamicamente -->
+                    </div>
+                </div>
+                
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                    <button type="button" class="btn btn-outline" id="btn-editar-caracteristicas" style="display: none;">Editar Características</button>
+                    <button type="button" class="btn btn-primary" id="btn-salvar-caracteristicas">Salvar Características</button>
+                </div>
+            </div>
+
+            <!-- Imagens -->
+            <div class="onboarding-section">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
+                    <h2 class="section-title" style="margin-bottom:0; border-bottom:none;">Registro Fotográfico</h2>
+                    <span style="font-size:12px; color:var(--text-muted);" id="img-counter">0 / 10 Imagens</span>
+                </div>
+                <div class="media-grid" id="container-imagens">
+                    <!-- ADD BUTTON IS APPENDED DYNAMICALLY -->
+                </div>
+            </div>
+
+            <!-- Vídeo Principal -->
+            <div class="onboarding-section">
+                <h2 class="section-title">Evidência em Vídeo (Lim. 50MB)</h2>
+                <div class="media-grid" style="grid-template-columns: 1fr;">
+                    <div class="media-slot" id="video-slot" style="max-width: 500px; justify-self: center; width: 100%;">
+                        <div class="media-preview-container" style="height: 250px;">
+                            <span class="media-placeholder">Nenhum vídeo selecionado</span>
+                        </div>
+                        <label class="file-upload-label">
+                            Selecionar Vídeo
+                            <input type="file" accept="video/mp4,video/x-m4v,video/*" style="display:none;" id="input-video">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Documentação e Plaqueta -->
+            <div class="onboarding-section">
+                <h2 class="section-title">Documentos do Ativo Instalado</h2>
+                <div style="background: white; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 20px;">
+                    <div class="card-arquivos" style="margin: 0; padding-top: 0; border-top: none;">
+                        
+                        <!-- Seção Datasheet -->
+                        <div class="arquivo-secao" style="margin-bottom: 20px;">
+                            <div class="arquivo-header">
+                                <span style="font-size: 13px;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink: 0; margin-right: 4px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                    Datasheet do Ativo (PDF) (<span id="datasheet-counter">0</span>/2)
+                                </span>
+                                <label class="btn-upload-label" id="btn-upload-datasheet-container" title="Fazer upload de Datasheet (PDF)">
+                                    <input type="file" id="input-datasheet" accept=".pdf" style="display:none;">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                </label>
+                            </div>
+                            <div class="arquivo-lista" id="datasheet-lista">
+                                <!-- Preenchido dinamicamente -->
+                            </div>
+                        </div>
+
+                        <!-- Seção Plaqueta -->
+                        <div class="arquivo-secao">
+                            <div class="arquivo-header">
+                                <span style="font-size: 13px;">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="flex-shrink: 0; margin-right: 4px;"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                                    Imagens da Plaqueta (<span id="plaqueta-counter">0</span>/2)
+                                </span>
+                                <label class="btn-upload-label" id="btn-upload-plaqueta-container" title="Fazer upload de Imagem da Plaqueta">
+                                    <input type="file" id="input-plaqueta" accept="image/*" style="display:none;">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                                </label>
+                            </div>
+                            <div class="arquivo-lista" id="plaqueta-lista">
+                                <!-- Preenchido dinamicamente -->
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- Comentários Gerais -->
+            <div class="onboarding-section">
+                <h2 class="section-title">Comentários Avaliativos Gerais</h2>
+                
+                <div class="history-list" id="comentarios-historico">
+                    <p style="font-size: 13px; color: var(--text-muted); text-align: center; padding: 20px;">Nenhum comentário registrado.</p>
+                </div>
+
+                <div>
+                    <label style="font-weight: 600; font-size: 13px; margin-bottom: 8px; display: block; color: var(--text-dark);">Novo Comentário</label>
+                    <textarea id="novo-comentario" placeholder="Escreva observações gerais sobre a vistoria técnica e a realidade física do ativo..." style="width:100%; height:120px; padding:12px; border:1px solid var(--border-color); border-radius:var(--radius-sm); font-family:inherit; font-size:14px; resize:vertical;"></textarea>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+                        <span style="font-size:11px; color:#64748b;" id="char-counter">0 / 2000</span>
+                        <button type="button" class="btn btn-primary" id="btn-salvar-comentario">Registrar Comentário</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rodapé Actions -->
+            <div class="no-print" style="display: flex; gap: 12px; justify-content: flex-end; align-items: center; border-top: 1px solid var(--border-color); padding-top: 24px; margin-top: 30px;">
+                <button type="button" class="btn btn-primary" id="btn-pdf-formal" style="font-weight: 600;" onclick="gerarPdfFormal()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 6px; vertical-align: middle;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    Laudo Formal PDF
+                </button>
+            </div>
+        </form>
+        <!-- Acesso Rápido para Administrador -->
+        <script>
+            (function(){
+                const uData = sessionStorage.getItem('assetcare_user');
+                if (uData) {
+                    const u = JSON.parse(uData);
+                    if (u.nivel_acesso === 'Administrador') {
+                        document.write(`
+                            <div class="admin-quick-access no-print" style="margin-top: 40px; border-top: 1px dashed var(--border-color); padding-top: 20px;">
+                                <h3 style="font-size: 16px; font-weight: 600; color: var(--text-dark); margin-bottom: 15px;">⚡ Acesso Rápido</h3>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+                                    <a href="estoque-estrategico.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #dcfce7; color: #166534; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Estoque Estratégico</span>
+                                    </a>
+                                    <a href="clientes.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #e0f2fe; color: #0ea5e9; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Gestão de Clientes</span>
+                                    </a>
+                                    <a href="usuarios.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #fef08a; color: #854d0e; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Controle de Acessos</span>
+                                    </a>
+                                </div>
+                            </div>
+                        `);
+                    }
+                }
+            })();
+        </script>
+    </main>
+
+    <!-- Visualizador de Mídia Overlay -->
+    <div class="modal-overlay" id="media-modal">
+        <div class="modal-content">
+            <button class="btn-close-modal" id="btn-close-modal">×</button>
+            <div id="modal-viewer-body"></div>
+        </div>
+    </div>
+
+    <!-- ══ Modal: Plaqueta Scanner com IA ══ -->
+    <div id="modal-plaqueta-scanner" role="dialog" aria-modal="true" aria-labelledby="plaqueta-modal-title-text">
+        <div class="plaqueta-modal-box">
+            <div class="plaqueta-modal-header">
+                <div class="plaqueta-modal-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                    <span id="plaqueta-modal-title-text">Leitura de Plaqueta por Câmera</span>
+                    <span class="badge-ai">IA</span>
+                </div>
+                <button class="btn-close-plaqueta" id="btn-fechar-plaqueta" aria-label="Fechar">×</button>
+            </div>
+            <div class="plaqueta-modal-body">
+
+                <!-- Dica -->        
+                <div class="plaqueta-tip">
+                    💡 Aponte a câmera para a <strong>plaqueta do motor</strong> ou faça upload de uma foto. A IA lerá os dados técnicos e preencherá os campos automaticamente.
+                </div>
+
+                <!-- Visualização da câmera / foto -->
+                <div class="plaqueta-camera-view">
+                    <div class="camera-placeholder-msg" id="plaqueta-placeholder">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                        <span>Câmera não iniciada</span>
+                    </div>
+                    <video id="plaqueta-video" autoplay playsinline muted></video>
+                    <img id="plaqueta-img-preview" alt="Foto da plaqueta capturada">
+                    <canvas id="plaqueta-canvas"></canvas>
+                    <!-- Frame guide overlay -->
+                    <div class="camera-frame-guide" id="plaqueta-frame-guide">
+                        <div class="corner-mark tl"></div>
+                        <div class="corner-mark tr"></div>
+                        <div class="corner-mark bl"></div>
+                        <div class="corner-mark br"></div>
+                    </div>
+                    <!-- Scan animation line (appears during AI analysis) -->
+                    <div class="scan-line" id="plaqueta-scan-line"></div>
+                </div>
+
+                <!-- Controles principais -->
+                <div class="plaqueta-controls" id="plaqueta-controls-main">
+                    <button type="button" class="btn-plaqueta primary" id="btn-iniciar-camera" onclick="window.plaquetaScanner.iniciarCamera()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                        Abrir Câmera
+                    </button>
+                    <button type="button" class="btn-plaqueta secondary" id="btn-capturar-foto" onclick="window.plaquetaScanner.capturarFoto()" disabled>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg>
+                        Capturar
+                    </button>
+                </div>
+
+                <!-- Divisor ou Upload -->
+                <div class="plaqueta-divider">ou faça upload de uma foto</div>
+                <label class="plaqueta-upload-zone" for="plaqueta-file-input">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="display:inline-block; vertical-align:middle; margin-right:6px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                    Selecionar foto da galeria / arquivo
+                    <input type="file" id="plaqueta-file-input" accept="image/*" style="display:none;" onchange="window.plaquetaScanner.carregarImagem(this)">
+                </label>
+
+                <!-- Botão Analisar (aparece após foto) -->
+                <div class="plaqueta-controls" id="plaqueta-controls-analisar" style="display:none;">
+                    <button type="button" class="btn-plaqueta secondary" id="btn-nova-foto" onclick="window.plaquetaScanner.resetarFoto()">
+                        ↩ Nova Foto
+                    </button>
+                    <button type="button" class="btn-plaqueta primary" id="btn-analisar-plaqueta" onclick="window.plaquetaScanner.analisarPlaqueta()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        Analisar com IA
+                    </button>
+                </div>
+
+                <!-- Status / Loading -->
+                <div class="plaqueta-status" id="plaqueta-status">
+                    <div class="spinner-ring"></div>
+                    <span id="plaqueta-status-msg">Analisando imagem com IA...</span>
+                </div>
+
+                <!-- Resultados -->
+                <div class="plaqueta-results" id="plaqueta-results">
+                    <div class="plaqueta-results-title">Campos detectados na plaqueta</div>
+                    <div class="plaqueta-field-list" id="plaqueta-field-list"></div>
+                </div>
+
+                <!-- Ações finais -->
+                <div class="plaqueta-action-row" id="plaqueta-action-row">
+                    <button type="button" class="btn-plaqueta secondary" onclick="window.plaquetaScanner.resetarFoto()" style="flex:0 0 auto; width:auto; padding: 10px 16px;">
+                        ↩ Tentar Novamente
+                    </button>
+                    <button type="button" class="btn-plaqueta success" id="btn-confirmar-plaqueta" onclick="window.plaquetaScanner.confirmarPreenchimento()">
+                        ✅ Confirmar e Preencher Formulário
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Visualização de Mídia (Lightbox / Iframe) -->
+    <div class="modal-overlay" id="modal-visualizador" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(5px); z-index: 2000; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s ease;">
+        <div class="modal-box" id="visualizador-box" style="max-width: 90vw; width: auto; background: transparent; box-shadow: none; display: flex; flex-direction: column; align-items: center; transform: scale(0.9); transition: transform 0.3s ease;">
+            <div style="width: 100%; text-align: right; margin-bottom: 8px;">
+                <button class="modal-close" onclick="fecharVisualizador()" style="color: white; font-size: 32px; background: rgba(0,0,0,0.5); border-radius: 50%; width: 40px; height: 40px; border: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.2s;">×</button>
+            </div>
+            <div style="background: white; padding: 12px; border-radius: var(--radius-md); display: flex; justify-content: center; align-items: center; overflow: hidden; box-shadow: var(--shadow-lg);">
+                <img id="visualizador-img" style="max-width: 100%; max-height: 75vh; object-fit: contain; border-radius: 4px; display: none;">
+                <iframe id="visualizador-iframe" style="width: 80vw; height: 75vh; border: none; display: none; border-radius: 4px;"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/onboarding.js"></script>
+    <script src="assets/js/onboarding-motor.js"></script>
+    <script src="assets/js/plaqueta-scanner.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const selectGrauProtecaoSN = document.getElementById('carac-grau-protecao-sn');
+            const containerGrauProtecaoIP = document.getElementById('container-grau-protecao-ip');
+            const selectGrauProtecaoIP = document.getElementById('carac-ip');
+
+            if (selectGrauProtecaoSN && containerGrauProtecaoIP && selectGrauProtecaoIP) {
+                selectGrauProtecaoSN.addEventListener('change', (e) => {
+                    if (e.target.value === 'Sim') {
+                        containerGrauProtecaoIP.style.display = 'block';
+                        selectGrauProtecaoIP.required = true;
+                    } else {
+                        containerGrauProtecaoIP.style.display = 'none';
+                        selectGrauProtecaoIP.required = false;
+                        selectGrauProtecaoIP.value = '';
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'index.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Viabilidade do Contrato</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <a href="resumo-contrato.html" class="nav-link">Resumo do Contrato</a>
+                <a href="simulador.html" class="nav-link">Simulador</a>
+                <a href="viabilidade.html" class="nav-link active">Viabilidade</a>
+                <script>
+                    (function(){
+                        const uData = sessionStorage.getItem('assetcare_user');
+                        if (uData) {
+                            const u = JSON.parse(uData);
+                            document.currentScript.insertAdjacentHTML('beforebegin', `
+                                <span style="font-size: 14px; font-weight: 600; color: var(--text-dark); margin-right: 16px;">Olá, ${u.nome}</span>
+                                <a href="${u.nivel_acesso === 'Administrador' ? 'dashboard-admin.html' : 'dashboard-cliente.html'}" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white; display:flex; align-items:center; justify-content:center; text-decoration:none; margin-right: 8px;">Painel</a>
+                            `);
+                        }
+                    })();
+                </script>
+                <button class="btn btn-outline btn-sm" id="btn-logout" style="padding: 6px 16px; font-size:12px; cursor: pointer;">Sair</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <div class="page-header">
+            <div>
+                <h1 class="page-title">Viabilidade do Contrato</h1>
+                <p class="page-subtitle">Análise de custos fixos e Break-Even Point da operação</p>
+            </div>
+        </div>
+        <div class="grid-2-col">
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Custos Fixos da Operação</h2>
+                </div>
+                <form id="form-viability" class="form-grid">
+                    <div class="form-group">
+                        <label>Salário Técnico de Campo (c/ encargos)</label>
+                        <input type="number" id="viab-salario-tec" class="form-control" value="8500">
+                    </div>
+                    <div class="form-group">
+                        <label>Qtd. Técnicos Locados</label>
+                        <input type="number" id="viab-qtd-tec" class="form-control" value="1">
+                    </div>
+                    <div class="form-group">
+                        <label>Salário Analista (Planejamento)</label>
+                        <input type="number" id="viab-salario-ana" class="form-control" value="7000">
+                    </div>
+                    <div class="form-group">
+                        <label>Software de Gestão (CMMS)</label>
+                        <input type="number" id="viab-software" class="form-control" value="1500">
+                    </div>
+                    <div class="form-group">
+                        <label>Veículos / Logística (Mensal)</label>
+                        <input type="number" id="viab-veiculo" class="form-control" value="2800">
+                    </div>
+                    <div class="form-group">
+                        <label>Ferramental (Amortizado Mês)</label>
+                        <input type="number" id="viab-ferramental" class="form-control" value="600">
+                    </div>
+                    <div class="form-group divider"></div>
+                    <div class="form-group" style="grid-column: span 2;">
+                        <button type="button" class="btn btn-primary w-100" id="btn-update-viability">Atualizar Custos Fixos</button>
+                    </div>
+                </form>
+            </div>
+            
+            <div class="card result-card" style="background-color: var(--primary-hover);">
+                <div class="card-header">
+                    <h2 class="card-title text-white">Análise de Break-Even</h2>
+                </div>
+                <div class="result-body">
+                    <div class="result-row">
+                        <span>Custos Fixos Totais:</span>
+                        <span id="viab-total-fixed" class="text-white font-weight-bold">$ 0,00</span>
+                    </div>
+                    <div class="divider bg-white-20"></div>
+                    <div class="highlight-box">
+                        <span class="highlight-label">Receita Mínima para Break-Even</span>
+                        <strong class="highlight-value text-warning" id="viab-breakeven-revenue">$ 0,00</strong>
+                        <span style="font-size: 12px; opacity: 0.7;">(Assumindo margem contrib. de 35%)</span>
+                    </div>
+                    <div class="highlight-box mt-3" style="background: rgba(255,255,255,0.05); border: none;">
+                        <span class="highlight-label">Mínimo de Ativos Padrão</span>
+                        <strong class="highlight-value" id="viab-breakeven-assets">0</strong>
+                        <span style="font-size: 12px; opacity: 0.7;">(Base de $ 800/Mês)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/calculator.js"></script>
+    <script src="assets/js/app.js"></script>
+</body>
+</html>

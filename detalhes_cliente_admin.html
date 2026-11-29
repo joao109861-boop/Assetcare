@@ -1,0 +1,2794 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'index.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Contratos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <script src="assets/js/jspdf.umd.min.js"></script>
+    <script src="assets/js/jspdf.plugin.autotable.min.js"></script>
+    <script src="assets/js/app.js"></script>
+    <style>
+        .table-responsive { width: 100%; overflow-x: auto; margin-top: 20px; }
+        .table-contracts {
+            width: 100%; border-collapse: collapse;
+            background-color: white; border-radius: var(--radius-md);
+            overflow: hidden; box-shadow: var(--shadow-sm);
+        }
+        .table-contracts th, .table-contracts td {
+            text-align: left; padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .table-contracts th {
+            background-color: var(--bg-light); font-weight: 600;
+            color: var(--text-dark); text-transform: uppercase;
+            font-size: 13px; letter-spacing: 0.5px;
+        }
+        .table-contracts tr:last-child td { border-bottom: none; }
+        .table-contracts tbody tr:hover { background-color: #f8fafc; }
+        #loading-message { text-align: center; padding: 40px; color: var(--text-muted); font-size: 16px; }
+        .badge-status {
+            display: inline-block; padding: 4px 12px; border-radius: 12px;
+            font-size: 11px; font-weight: 700; color: white; text-transform: uppercase;
+        }
+        .badge-simulacao { background-color: #3B82F6; }
+        .badge-solicitado { background-color: #F59E0B; }
+        .badge-ativo     { background-color: #10B981; }
+        .badge-negado    { background-color: #EF4444; }
+        .cliente-header {
+            font-size: 13px; color: var(--text-muted);
+            margin-bottom: 4px; font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <script>
+                    (function(){
+                        const uData = sessionStorage.getItem('assetcare_user');
+                        if (uData) {
+                            const u = JSON.parse(uData);
+                            document.currentScript.insertAdjacentHTML('beforebegin', `
+                                <span style="font-size: 14px; font-weight: 600; color: var(--text-dark); margin-right: 16px;">Olá, ${u.nome}</span>
+                                <a href="${u.nivel_acesso === 'Administrador' ? 'dashboard-admin.html' : 'dashboard-cliente.html'}" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white; display:flex; align-items:center; justify-content:center; text-decoration:none; margin-right: 8px;">Painel</a>
+                            `);
+                        }
+                    })();
+                </script>
+                <button class="btn btn-outline btn-sm" id="btn-logout" onclick="sessionStorage.removeItem('assetcare_user'); sessionStorage.removeItem('id_contrato_ativo'); window.location.href='login.html'" style="padding: 6px 16px; font-size:12px; cursor: pointer;">Sair</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <div style="background-color: white; padding: 30px; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 15px;">
+                <div>
+                    <p class="cliente-header" id="cliente-label">Carregando...</p>
+                    <h2 style="font-size: 24px; color: var(--text-dark);">Contratos</h2>
+                </div>
+                <div id="header-actions" style="display: flex; gap: 10px;">
+                    <a href="clientes.html" class="btn btn-outline btn-sm" id="btn-voltar-admin">Voltar</a>
+                    <button class="btn btn-warning btn-sm" id="btn-contrato-descobertos" style="background-color:#f59e0b; border:none; color:white;">Contrato de Ativos Descobertos</button>
+                    <button class="btn btn-primary btn-sm" id="btn-novo-contrato">Criar Contrato</button>
+                </div>
+            </div>
+
+            <div id="loading-message">Carregando dados...</div>
+
+            <div class="table-responsive">
+                <table class="table-contracts" id="tabela-contratos" style="display: none;">
+                    <thead>
+                        <tr>
+                            <th>Código do Contrato</th>
+                            <th>Data Início</th>
+                            <th>Data Renovação</th>
+                            <th>Nº Ativos</th>
+                            <th>Valor Mensal</th>
+                            <th>Status</th>
+                            <th style="width: 140px; text-align: center;">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="lista-contratos-body">
+                    </tbody>
+                </table>
+        </div>
+
+        <!-- CSS Styles para a Expansão de Ativos, Cockpit e Chatbot -->
+        <style>
+            /* Blueprint e Nós do Mapa */
+            .blueprint-container {
+                position: relative;
+                width: 100%;
+                height: 280px;
+                background: #0f172a;
+                border-radius: var(--radius-md);
+                overflow: hidden;
+                border: 1px solid var(--border-color);
+                margin-top: 15px;
+            }
+            .map-node {
+                position: absolute;
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                border: 2px solid white;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-weight: 700;
+                font-size: 10px;
+                color: white;
+                box-shadow: 0 0 10px rgba(0,0,0,0.5);
+                transition: transform 0.2s, box-shadow 0.2s;
+            }
+            .map-node:hover {
+                transform: scale(1.2);
+                z-index: 10;
+            }
+            .node-green { background-color: #10B981; box-shadow: 0 0 12px #10B981; }
+            .node-yellow { background-color: #F59E0B; box-shadow: 0 0 12px #F59E0B; }
+            .node-orange { background-color: #f97316; box-shadow: 0 0 12px #f97316; }
+            .node-red { background-color: #EF4444; box-shadow: 0 0 12px #EF4444; }
+
+            /* Sanfona Expansível (Accordion) */
+            .accordion-details {
+                display: none;
+                background: #f8fafc;
+                border-top: 1px solid var(--border-color);
+                border-bottom: 2px solid var(--primary-color);
+                padding: 20px;
+                animation: slideDown 0.3s ease-out;
+            }
+            .accordion-details.active {
+                display: table-row;
+            }
+            @keyframes slideDown {
+                from { opacity: 0; transform: translateY(-5px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .detail-tabs {
+                display: flex;
+                gap: 8px;
+                border-bottom: 1px solid #cbd5e1;
+                padding-bottom: 8px;
+                margin-bottom: 15px;
+            }
+            .detail-tab-btn {
+                background: white;
+                border: 1px solid #cbd5e1;
+                padding: 6px 12px;
+                border-radius: 6px;
+                font-size: 11px;
+                font-weight: 600;
+                cursor: pointer;
+                color: var(--text-muted);
+            }
+            .detail-tab-btn.active {
+                background: var(--primary-color);
+                color: white;
+                border-color: var(--primary-color);
+            }
+            .detail-pane {
+                display: none;
+            }
+            .detail-pane.active {
+                display: block;
+            }
+
+            /* Badges de Cobertura */
+            .badge-coberto {
+                background-color: #dcfce7;
+                color: #166534;
+                padding: 3px 8px;
+                border-radius: 6px;
+                font-size: 10px;
+                font-weight: 700;
+                display: inline-block;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+            }
+            .badge-descoberto {
+                background-color: #fee2e2;
+                color: #991b1b;
+                padding: 3px 8px;
+                border-radius: 6px;
+                font-size: 10px;
+                font-weight: 700;
+                display: inline-block;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+            }
+
+            /* Chatbot Flutuante */
+            .float-chat-bubble {
+                position: fixed;
+                bottom: 24px;
+                right: 24px;
+                width: 56px;
+                height: 56px;
+                border-radius: 50%;
+                background: var(--primary-color);
+                color: white;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 24px;
+                cursor: pointer;
+                box-shadow: 0 4px 16px rgba(0,40,85,0.25);
+                z-index: 1000;
+                transition: transform 0.2s;
+            }
+            .float-chat-bubble:hover {
+                transform: scale(1.05);
+            }
+            .float-chat-container {
+                display: none;
+                position: fixed;
+                bottom: 90px;
+                right: 24px;
+                width: 350px;
+                height: 450px;
+                background: white;
+                border-radius: var(--radius-lg);
+                box-shadow: 0 8px 32px rgba(0,40,85,0.15);
+                border: 1px solid var(--border-color);
+                z-index: 1000;
+                flex-direction: column;
+                overflow: hidden;
+            }
+            .float-chat-header {
+                background: var(--primary-color);
+                color: white;
+                padding: 15px;
+                font-weight: 600;
+                font-size: 13px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .float-chat-messages {
+                flex: 1;
+                padding: 15px;
+                overflow-y: auto;
+                font-size: 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .float-chat-input-area {
+                border-top: 1px solid var(--border-color);
+                padding: 10px;
+                display: flex;
+                gap: 8px;
+            }
+            .float-chat-input {
+                flex: 1;
+                padding: 8px 12px;
+                border: 1px solid var(--border-color);
+                border-radius: 20px;
+                font-size: 12px;
+                font-family: inherit;
+                outline: none;
+            }
+            .float-chat-send {
+                background: var(--primary-color);
+                color: white;
+                border: none;
+                border-radius: 50%;
+                width: 32px;
+                height: 32px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                font-weight: bold;
+            }
+
+            /* Sparkline Simulado */
+            .sparkline-mock {
+                display: flex;
+                align-items: flex-end;
+                height: 25px;
+                gap: 2px;
+                margin-top: 4px;
+            }
+            .sparkline-bar {
+                flex: 1;
+                background: #0ea5e9;
+                border-radius: 1px;
+            }
+
+            /* Evita rolagem da página quando o cockpit está ativo */
+            body.cockpit-open {
+                overflow: hidden !important;
+            }
+        </style>
+
+        <!-- Ativos da Unidade Layout -->
+        <div style="background-color: white; padding: 30px; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); margin-top: 20px;" id="secao-ativos-unidade">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 15px;">
+                <div>
+                    <h2 style="font-size: 24px; color: var(--text-dark);">Ativos da Unidade</h2>
+                    <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px; font-weight: 500;">Inventário físico de ativos da planta e monitoramento de cobertura</p>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn btn-outline btn-sm" id="btn-modo-cockpit" style="background:#1e293b; color:white; border-color:#1e293b;">📺 Modo Cockpit</button>
+                    <button class="btn btn-outline btn-sm" id="btn-pdf-relatorio" style="border-color: var(--primary-color); color: var(--primary-color);">📄 Baixar Relatório (PDF)</button>
+                    <button class="btn btn-primary btn-sm" id="btn-novo-ativo-unidade">Adicionar Ativo</button>
+                </div>
+            </div>
+
+            <!-- KPIs de Saúde da Planta -->
+            <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 20px;">
+                <div class="kpi-card" style="border-top-color: var(--primary-color); padding: 15px 20px;">
+                    <span class="kpi-label" style="font-size: 11px;">Ativos Instalados</span>
+                    <strong class="kpi-value" id="kpi-planta-instalados" style="font-size: 24px;">0</strong>
+                </div>
+                <div class="kpi-card" style="border-top-color: #10B981; padding: 15px 20px;">
+                    <span class="kpi-label" style="font-size: 11px;">Ativos Cobertos</span>
+                    <strong class="kpi-value" id="kpi-planta-cobertos" style="font-size: 24px;">0</strong>
+                </div>
+                <div class="kpi-card" style="border-top-color: #3B82F6; padding: 15px 20px;" id="kpi-planta-saude-card">
+                    <span class="kpi-label" style="font-size: 11px;">Saúde da Planta</span>
+                    <strong class="kpi-value" id="kpi-planta-saude" style="font-size: 24px;">0%</strong>
+                </div>
+                <div class="kpi-card" style="border-top-color: #EF4444; padding: 15px 20px;">
+                    <span class="kpi-label" style="font-size: 11px;">Risco de Parada / Ano</span>
+                    <strong class="kpi-value" id="kpi-planta-risco-ano" style="font-size: 24px;">$ 0,00</strong>
+                </div>
+            </div>
+
+            <!-- Configuração do Custo de Parada -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius: var(--radius-md); padding:16px; margin-bottom:20px; display:flex; align-items:center; gap:20px; justify-content:space-between; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <span style="font-size: 20px;">💰</span>
+                    <label style="font-size:13px; font-weight:600; color:var(--text-dark); margin:0;">Custo de Parada da Planta:</label>
+                    <div style="display:flex; align-items:center; border:1px solid var(--border-color); border-radius:6px; background:white; overflow:hidden; width:160px;">
+                        <span style="font-size:11px; color:#64748b; font-weight:600; padding:6px 8px; background:#f1f5f9; border-right:1px solid var(--border-color);">$</span>
+                        <input type="number" id="viab-custo-parada-planta" style="border:none; outline:none; padding:6px 8px; font-size:13px; font-weight:700; width:100%; text-align:right;" value="0" min="0" step="500">
+                        <span style="font-size:11px; color:#64748b; font-weight:600; padding-right:8px; background:white;">/h</span>
+                    </div>
+                </div>
+                <div style="font-size:11px; color:var(--text-muted); max-width:550px; line-height: 1.4;">
+                    O cálculo do risco financeiro anual baseia-se na probabilidade de falha teórica (MTBF) de ativos não cobertos multiplicada pelo custo horário de parada da planta e o MTTR médio de reparo (24h).
+                </div>
+            </div>
+
+            <!-- Mapa da Planta Blueprint -->
+            <div class="blueprint-container">
+                <svg width="100%" height="100%" style="opacity: 0.15; position: absolute; pointer-events: none;">
+                    <rect x="3%" y="3%" width="94%" height="94%" fill="none" stroke="#0ea5e9" stroke-width="1.5" stroke-dasharray="4"/>
+                    <line x1="30%" y1="3%" x2="30%" y2="97%" stroke="#0ea5e9" stroke-width="1" stroke-dasharray="2"/>
+                    <line x1="70%" y1="3%" x2="70%" y2="97%" stroke="#0ea5e9" stroke-width="1" stroke-dasharray="2"/>
+                    <!-- Conveyor Belt simulation -->
+                    <line x1="8%" y1="50%" x2="92%" y2="50%" stroke="#0ea5e9" stroke-width="2"/>
+                    <!-- Tank layouts -->
+                    <rect x="12%" y="15%" width="12%" height="22%" fill="none" stroke="#0ea5e9" stroke-width="1"/>
+                    <circle cx="18%" cy="26%" r="16" fill="none" stroke="#0ea5e9" stroke-width="1"/>
+                    <rect x="42%" y="60%" width="16%" height="28%" fill="none" stroke="#0ea5e9" stroke-width="1"/>
+                    <circle cx="50%" cy="74%" r="20" fill="none" stroke="#0ea5e9" stroke-width="1"/>
+                </svg>
+                <div id="plant-map-nodes" style="width:100%; height:100%; position:absolute; inset:0;">
+                    <!-- Plotted color dots -->
+                </div>
+                <div style="position: absolute; top: 10px; right: 15px; color: rgba(255,255,255,0.75); font-size: 10px; font-weight: 600; display: flex; gap: 12px; pointer-events: none; background: rgba(15,23,42,0.8); padding: 4px 10px; border-radius: 20px;">
+                    <span style="display:flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:50%; background:#10B981;"></span> 90-100%</span>
+                    <span style="display:flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:50%; background:#F59E0B;"></span> 70-89%</span>
+                    <span style="display:flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:50%; background:#f97316;"></span> 50-69%</span>
+                    <span style="display:flex; align-items:center; gap:4px;"><span style="width:8px; height:8px; border-radius:50%; background:#EF4444;"></span> 0-49%</span>
+                </div>
+                <div style="position: absolute; bottom: 10px; left: 15px; color: rgba(255,255,255,0.6); font-size: 11px; font-weight: 500; pointer-events: none; display: flex; align-items: center; gap: 6px;">
+                    <span>🗺️</span> <strong>Mapa da Planta Interativo</strong> · Clique nos marcadores para rolar até as tabelas
+                </div>
+            </div>
+
+            <!-- Seções Verticais de Ativos por Tipo (Ordem Alfabética) -->
+            <div id="container-ativos-secoes" style="margin-top:20px; display:flex; flex-direction:column; gap:25px;">
+                <!-- Preenchido dinamicamente via JS -->
+            </div>
+        </div>
+
+        <!-- Modal de Cadastro / Edição -->
+        <div class="modal" id="modal-cadastro-ativo-unidade" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:2000; align-items:center; justify-content:center;">
+            <div class="modal-content" style="max-width: 650px; background:white; border-radius: var(--radius-lg); box-shadow: var(--shadow-md);">
+                <div class="modal-header" style="padding: 16px 24px; border-bottom: 1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center;">
+                    <h2 class="modal-title" id="modal-ativo-unidade-titulo" style="font-size:18px;">Adicionar Ativo Instalado</h2>
+                    <button class="modal-close" id="btn-fechar-modal-ativo-unidade" style="background:none; border:none; font-size:24px; cursor:pointer; color:var(--text-muted);">×</button>
+                </div>
+                <form id="form-ativo-unidade">
+                    <div class="modal-body" style="padding:24px; max-height: 70vh; overflow-y:auto;">
+                        <div class="form-grid" style="grid-template-columns: repeat(2, 1fr); padding: 0; gap: 16px; display: grid;">
+                            <div class="form-group">
+                                <label style="font-size:12px; font-weight:600;">Grupo do Ativo</label>
+                                <select id="u-grupo" class="form-control" style="width:100%;" required>
+                                    <option value="Motor">Motor</option>
+                                    <option value="Inversor">Inversor</option>
+                                    <option value="PLC">PLC</option>
+                                    <option value="CARTÃO">CARTÃO</option>
+                                    <option value="INTERFACE">INTERFACE</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label style="font-size:12px; font-weight:600;">Fabricante</label>
+                                <select id="u-fabricante-select" class="form-control" style="width:100%;">
+                                </select>
+                                <input type="text" id="u-fabricante" class="form-control" style="width:100%; display:none; margin-top:4px;" placeholder="Digitar fabricante">
+                            </div>
+                            <div class="form-group">
+                                <label style="font-size:12px; font-weight:600;">Resumo Técnico</label>
+                                <select id="u-resumo-select" class="form-control" style="width:100%;" disabled>
+                                </select>
+                                <input type="text" id="u-resumo" class="form-control" style="width:100%; display:none; margin-top:4px;" placeholder="Digitar resumo técnico">
+                            </div>
+                            <div class="form-group">
+                                <label style="font-size:12px; font-weight:600;">Order Number / Part Number</label>
+                                <select id="u-order-number-select" class="form-control" style="width:100%;" disabled>
+                                </select>
+                                <input type="text" id="u-order-number" class="form-control" style="width:100%; display:none; margin-top:4px;" placeholder="Digitar order number">
+                            </div>
+                            <div class="form-group">
+                                <label style="font-size:12px; font-weight:600;">Quantidade</label>
+                                <input type="number" id="u-quantidade" class="form-control" style="width:100%;" value="1" min="1" required>
+                            </div>
+                            <div class="form-group" id="u-ativo-status-group">
+                                <label style="font-size:12px; font-weight:600; color:var(--primary-color);">Status (Ciclo do Ativo)</label>
+                                <select id="u-ativo-status" class="form-control" style="width:100%; font-weight:600;">
+                                    <option value="Vigente" selected>🟢 Vigente</option>
+                                    <option value="Descontinuado">🔴 Descontinuado</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label style="font-size:12px; font-weight:600;">Criticidade</label>
+                                <select id="u-criticidade" class="form-control" style="width:100%;">
+                                    <option value="Alta">Alta (Para a Fábrica)</option>
+                                    <option value="Média" selected>Média (Parcial)</option>
+                                    <option value="Baixa">Baixa (Secundário)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label style="font-size:12px; font-weight:600;">Redundância (Ativo Backup)</label>
+                                <select id="u-redundante" class="form-control" style="width:100%;">
+                                    <option value="0" selected>Não Redundante</option>
+                                    <option value="1">Sim (Redundante/Hot Standby)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label style="font-size:12px; font-weight:600;">Valor Estimado ($)</label>
+                                <input type="number" id="u-valor-estimado" class="form-control" style="width:100%;" placeholder="Deixe em branco para preencher automático" step="0.01">
+                            </div>
+                            <div class="form-group">
+                                <label style="font-size:12px; font-weight:600;">Custo de Parada Unitário ($/h)</label>
+                                <input type="number" id="u-custo-parada-hora" class="form-control" style="width:100%;" placeholder="Deixe em branco para usar custo da planta" step="0.01">
+                            </div>
+                            <div class="form-group" style="grid-column: span 2;">
+                                <label style="font-size:12px; font-weight:600;">Descrição Adicional / Localização</label>
+                                <textarea id="u-descricao" class="form-control" style="width:100%; height:50px; font-family:inherit; resize:none;" placeholder="Ex: Bomba do picador de madeira, Setor de moagem #2"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer" style="padding: 16px 24px; border-top:1px solid var(--border-color); display:flex; justify-content:flex-end; gap:10px;">
+                        <input type="hidden" id="u-id-instalado" value="">
+                        <button type="button" class="btn btn-outline" id="btn-cancelar-modal-ativo-unidade" style="padding:6px 16px;">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" style="padding:6px 16px;">Salvar Ativo</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Overlay do Modo Cockpit (Dark Theme) -->
+        <div id="cockpit-overlay" style="display:none; position:fixed; inset:0; background:#0b1329; z-index:9999; overflow-y:auto; padding:20px 40px; color:#f1f5f9; font-family:'Montserrat', sans-serif;">
+            <!-- Header -->
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:15px; margin-bottom:20px;">
+                <div style="display:flex; align-items:center; gap:15px;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" style="height:32px; filter: brightness(0) invert(1);">
+                    <span style="font-size:18px; font-weight:700; color:#38bdf8; letter-spacing:1px;">ASSETCARE IHTECH - COCKPIT OPERACIONAL</span>
+                    <span style="background:rgba(16,185,129,0.15); color:#10B981; padding:3px 12px; border-radius:50px; font-size:10px; font-weight:700; letter-spacing:1px;">MOCK telemetry</span>
+                </div>
+                <div>
+                    <button class="btn" id="btn-sair-cockpit" style="background:#ef4444; color:white; border:none; padding:8px 20px; font-size:12px; cursor:pointer;">✖ Sair do Cockpit</button>
+                </div>
+            </div>
+
+            <!-- Dashboard Row 1: Telemetria, Preditiva, Financeiro -->
+            <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:20px; margin-bottom:20px;">
+                <!-- Telemetria em Tempo Real -->
+                <div style="background:rgba(30,41,59,0.4); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:20px; display:flex; flex-direction:column; height:240px;">
+                    <h4 style="color:#38bdf8; font-size:12px; margin-top:0; margin-bottom:12px; letter-spacing:0.5px; text-transform:uppercase;">1. Monitoramento em Tempo Real</h4>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; font-size:12px;">
+                         <div>Status Geral: <strong style="color:#10b981;" id="c-online-ratio">0/0 Online</strong></div>
+                         <div>Vibração Média: <strong style="color:#f59e0b;" id="c-avg-vibe">0.0 mm/s</strong></div>
+                    </div>
+                    <div style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px;" id="cockpit-realtime-list">
+                         <!-- list filled dynamically -->
+                    </div>
+                </div>
+
+                <!-- Inteligência Preditiva -->
+                <div style="background:rgba(30,41,59,0.4); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:20px; height:240px; display:flex; flex-direction:column;" id="c-pred-card">
+                    <h4 style="color:#f59e0b; font-size:12px; margin-top:0; margin-bottom:12px; letter-spacing:0.5px; text-transform:uppercase;">2. Inteligência Preditiva</h4>
+                    <div id="c-pred-empty" style="margin:auto; font-size:12px; color:#64748b; font-style:italic;">Selecione um ativo para visualizar detalhes preditivos</div>
+                    <div id="c-pred-content" style="display:none; flex:1; flex-direction:column; justify-content:space-between;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong id="c-pred-tag" style="font-size:13px; color:#fff;">-</strong>
+                            <span id="c-pred-health-badge" style="padding:2px 8px; border-radius:12px; font-size:10px; font-weight:700; color:white;">-</span>
+                        </div>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px;">
+                            <div style="background:rgba(255,255,255,0.02); padding:8px; border-radius:6px;">
+                                 <span style="font-size:9px; color:#64748b;">Falha Provável</span>
+                                 <strong style="display:block; font-size:12px; color:#f59e0b;" id="c-pred-problem">-</strong>
+                            </div>
+                            <div style="background:rgba(255,255,255,0.02); padding:8px; border-radius:6px; text-align:center;">
+                                 <span style="font-size:9px; color:#64748b;">Tempo Restante (RUL)</span>
+                                 <strong style="display:block; font-size:13px; color:#ef4444;" id="c-pred-days">-</strong>
+                            </div>
+                        </div>
+                        <div style="background:rgba(14,165,233,0.1); border-left:3px solid #0ea5e9; padding:8px 10px; border-radius:4px; font-size:11px; margin-top:10px; line-height:1.4;" id="c-pred-recom">
+                             -
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Indicadores Financeiros -->
+                <div style="background:rgba(30,41,59,0.4); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:20px; height:240px; display:flex; flex-direction:column;" id="c-fin-card">
+                    <h4 style="color:#10b981; font-size:12px; margin-top:0; margin-bottom:12px; letter-spacing:0.5px; text-transform:uppercase;">3. Indicadores Financeiros</h4>
+                    <div id="c-fin-empty" style="margin:auto; font-size:12px; color:#64748b; font-style:italic;">Selecione um ativo para visualizar impactos econômicos</div>
+                    <div id="c-fin-content" style="display:none; flex:1; flex-direction:column; justify-content:space-between; font-size:11px;">
+                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px 10px;">
+                              <div><span style="color:#64748b;">Val. Reposição:</span> <strong id="c-fin-reposicao" style="color:#fff;">-</strong></div>
+                              <div><span style="color:#64748b;">Custo Parada/h:</span> <strong id="c-fin-parada-hora" style="color:#ef4444;">-</strong></div>
+                              <div><span style="color:#64748b;">MTBF Teórico:</span> <strong id="c-fin-mtbf" style="color:#fff;">-</strong></div>
+                              <div><span style="color:#64748b;">OEE Calculado:</span> <strong id="c-fin-oee" style="color:#10b981;">-</strong></div>
+                         </div>
+                         <div style="background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.15); border-radius:8px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+                              <div>
+                                   <span style="font-size:9px; color:#10b981; font-weight:700;">ROI PREVENTIVO</span>
+                                   <strong style="display:block; font-size:16px; color:#10b981;" id="c-fin-roi">-</strong>
+                              </div>
+                              <div style="font-size:9px; color:#94a3b8; text-align:right;">
+                                   Custo Ação: <strong id="c-fin-reparo" style="color:#fff;">-</strong>
+                              </div>
+                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Row 2: KPIs Executivos, Rankings de Engenharia, Mapa Blueprint -->
+            <div style="display:grid; grid-template-columns: 1fr 1.1fr 1.1fr; gap:20px; margin-bottom:20px;">
+                <!-- KPIs Executivos -->
+                <div style="background:rgba(30,41,59,0.4); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:20px; height:240px; display:flex; flex-direction:column; justify-content:space-between;">
+                    <h4 style="color:#fff; font-size:11px; margin-top:0; margin-bottom:10px; text-transform:uppercase;">Cockpit Executivo (Geral)</h4>
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+                        <div style="background:rgba(255,255,255,0.02); padding:8px; border-radius:6px; text-align:center;">
+                             <span style="font-size:8px; color:#64748b; text-transform:uppercase; white-space:nowrap;">Disponib.</span>
+                             <strong style="display:block; font-size:13px; color:#10b981;">99.2%</strong>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.02); padding:8px; border-radius:6px; text-align:center;">
+                             <span style="font-size:8px; color:#64748b; text-transform:uppercase; white-space:nowrap;">Risco Fin.</span>
+                             <strong style="display:block; font-size:13px; color:#ef4444;" id="c-kpi-total-risco">$ 0</strong>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.02); padding:8px; border-radius:6px; text-align:center;">
+                             <span style="font-size:8px; color:#64748b; text-transform:uppercase; white-space:nowrap;">Custo Evit.</span>
+                             <strong style="display:block; font-size:13px; color:#10b981;" id="c-kpi-saving">$ 0</strong>
+                        </div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:4px; font-size:10px; margin-top:10px; border-top:1px solid rgba(255,255,255,0.04); padding-top:8px;">
+                         <div style="display:flex; justify-content:space-between;"><span>🟢 Saudável:</span><strong id="c-count-green" style="color:#10b981;">0</strong></div>
+                         <div style="display:flex; justify-content:space-between;"><span>🟡 Atenção:</span><strong id="c-count-yellow" style="color:#f59e0b;">0</strong></div>
+                         <div style="display:flex; justify-content:space-between;"><span>🟠 Manutenção:</span><strong id="c-count-orange" style="color:#f97316;">0</strong></div>
+                         <div style="display:flex; justify-content:space-between;"><span>🔴 Crítico:</span><strong id="c-count-red" style="color:#ef4444;">0</strong></div>
+                    </div>
+                </div>
+
+                <!-- Rankings de Engenharia -->
+                <div style="background:rgba(30,41,59,0.4); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:20px; height:240px; display:flex; flex-direction:column;">
+                    <h4 style="color:#fff; font-size:11px; margin-top:0; margin-bottom:12px; text-transform:uppercase;">Cockpit Engenharia (Rankings)</h4>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:15px; font-size:9px; flex:1;" id="cockpit-rankings">
+                        <div>
+                             <div style="font-weight:700; color:#38bdf8; border-bottom:1px solid rgba(255,255,255,0.05); margin-bottom:6px; padding-bottom:2px;">MAIOR TEMPERATURA</div>
+                             <div id="c-rank-temp" style="display:flex; flex-direction:column; gap:4px;">
+                                  <!-- Filled dynamically -->
+                             </div>
+                        </div>
+                        <div>
+                             <div style="font-weight:700; color:#f59e0b; border-bottom:1px solid rgba(255,255,255,0.05); margin-bottom:6px; padding-bottom:2px;">MAIOR VIBRAÇÃO</div>
+                             <div id="c-rank-vib" style="display:flex; flex-direction:column; gap:4px;">
+                                  <!-- Filled dynamically -->
+                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cockpit Plant Map -->
+                <div style="background:rgba(30,41,59,0.4); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:20px; height:240px; display:flex; flex-direction:column;">
+                    <h4 style="color:#fff; font-size:11px; margin-top:0; margin-bottom:10px; text-transform:uppercase;">Mapa Operacional da Planta</h4>
+                    <div class="blueprint-container" style="flex:1; height:100%; background:#0b1329; border:none; margin:0;">
+                        <svg width="100%" height="100%" style="opacity: 0.15; position: absolute; pointer-events: none;">
+                            <rect x="3%" y="3%" width="94%" height="94%" fill="none" stroke="#38bdf8" stroke-width="1"/>
+                            <line x1="30%" y1="3%" x2="30%" y2="97%" stroke="#38bdf8" stroke-dasharray="2"/>
+                            <line x1="70%" y1="3%" x2="70%" y2="97%" stroke="#38bdf8" stroke-dasharray="2"/>
+                            <line x1="8%" y1="50%" x2="92%" y2="50%" stroke="#38bdf8" stroke-width="1.5"/>
+                        </svg>
+                        <div id="cockpit-plant-map-nodes" style="width:100%; height:100%; position:absolute; inset:0;">
+                             <!-- Plotted color dots -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Row 3: Histórico e IA Conversacional -->
+            <div style="display:grid; grid-template-columns: 1.8fr 1fr; gap:20px;">
+                <!-- Histórico Preditivo / Inteligente -->
+                <div style="background:rgba(30,41,59,0.4); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:20px; height:220px; display:flex; flex-direction:column;">
+                    <h4 style="color:#fff; font-size:11px; margin-top:0; margin-bottom:12px; text-transform:uppercase;">Histórico de Intervenções e Análise</h4>
+                    <div id="c-hist-empty" style="margin:auto; font-size:12px; color:#64748b; font-style:italic;">Selecione um ativo para visualizar seu histórico cronológico</div>
+                    <div id="c-hist-timeline" style="display:none; flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; font-size:11px; padding-right:10px;">
+                         <!-- dynamic entries -->
+                    </div>
+                </div>
+
+                <!-- Chatbot IA Conversacional -->
+                <div style="background:rgba(30,41,59,0.4); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:20px; height:220px; display:flex; flex-direction:column;">
+                    <h4 style="color:#38bdf8; font-size:11px; margin-top:0; margin-bottom:10px; display:flex; align-items:center; gap:6px; text-transform:uppercase;">
+                         💬 IA Conversacional (AssetCare Brain)
+                    </h4>
+                    <div style="flex:1; background:rgba(15,23,42,0.5); border-radius:8px; padding:10px; overflow-y:auto; font-size:11px; display:flex; flex-direction:column; gap:8px;" id="cockpit-chat-messages">
+                         <div style="background:rgba(255,255,255,0.04); padding:8px; border-radius:6px; max-width:90%; border-left:2px solid #0ea5e9; line-height:1.4;">
+                              <strong>AssetCare AI:</strong> Olá! Pergunte-me algo sobre a saúde da planta ou os ativos da unidade BIOX CDE.
+                         </div>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-top:10px;">
+                         <input type="text" id="cockpit-chat-input" style="flex:1; background:rgba(15,23,42,0.6); border:1px solid rgba(255,255,255,0.1); border-radius:20px; padding:6px 12px; color:white; font-size:11px; outline:none;" placeholder="Pergunte à IA do AssetCare...">
+                         <button id="btn-cockpit-chat-send" style="background:#0ea5e9; border:none; width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; cursor:pointer; color:white; font-weight:bold;">></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chatbot Flutuante Widget (Para visualização geral no Light Mode) -->
+        <div class="float-chat-bubble" id="float-chat-trigger" title="Falar com IA AssetCare">💬</div>
+        <div class="float-chat-container" id="float-chat-container">
+             <div class="float-chat-header">
+                  <span>💬 IA Conversacional - AssetCare</span>
+                  <button style="background:none; border:none; color:white; font-size:18px; cursor:pointer; padding:0 4px;" id="btn-close-float-chat">×</button>
+             </div>
+             <div class="float-chat-messages" id="float-chat-messages">
+                  <div style="background:#f1f5f9; padding:8px; border-radius:6px; max-width:85%; border-left:2px solid var(--primary-color);">
+                       <strong>AssetCare AI:</strong> Olá! Pergunte-me sobre a saúde da planta ou ativos desta unidade.
+                  </div>
+             </div>
+             <div class="float-chat-input-area">
+                  <input type="text" class="float-chat-input" id="float-chat-input" placeholder="Digite sua pergunta...">
+                  <button class="float-chat-send" id="btn-float-chat-send">></button>
+             </div>
+        </div>
+
+        <!-- Card de Localização & Logística de Atendimento -->
+        <div style="background-color: white; padding: 30px; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); margin-top: 20px;" id="secao-localizacao-cliente">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 15px;">
+                <div>
+                    <h2 style="font-size: 24px; color: var(--text-dark); display: flex; align-items: center; gap: 10px;">
+                        <span>📍</span> Localização & Logística de Atendimento
+                        <button id="btn-editar-logistica" title="Editar Logística" style="background:none; border:none; cursor:pointer; font-size:16px; padding:4px; opacity:0.7; transition:opacity 0.2s;" onmouseover="this.style.opacity='1'" onmouseout="this.style.opacity='0.7'">✏️</button>
+                    </h2>
+                    <p style="font-size: 13px; color: var(--text-muted); margin-top: 4px; font-weight: 500;">
+                        Distância da base operacional, tempo de viagem e análise de viabilidade de resposta dos SLAs.
+                    </p>
+                </div>
+                <button class="btn btn-primary btn-sm" id="btn-salvar-localizacao">Salvar Logística</button>
+            </div>
+
+            <div class="grid-2-col" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                <div class="card" style="padding: 20px; border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                    <form id="form-localizacao-cliente" class="form-grid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                        <div class="form-group" style="grid-column: span 2;">
+                            <label style="font-size: 12px; font-weight: 600; color: var(--text-dark);">Cidade / UF da Unidade</label>
+                            <input type="text" id="loc-cidade-uf" class="form-control" placeholder="Ex: Guarapuava - PR">
+                        </div>
+                        <div class="form-group">
+                            <label style="font-size: 12px; font-weight: 600; color: var(--text-dark);">Distância da Base (km)</label>
+                            <input type="number" id="loc-distancia-km" class="form-control" min="0" step="0.1" placeholder="Ex: 250">
+                        </div>
+                        <div class="form-group">
+                            <label style="font-size: 12px; font-weight: 600; color: var(--text-dark);">Tempo de Viagem (Horas)</label>
+                            <input type="number" id="loc-tempo-viagem" class="form-control" min="0" step="0.5" placeholder="Ex: 5.0">
+                        </div>
+                        <div class="form-group" style="grid-column: span 2;">
+                            <label style="font-size: 12px; font-weight: 600; color: var(--text-dark);">Custo Estimado por Viagem ($)</label>
+                            <input type="number" id="loc-custo-deslocamento" class="form-control" min="0" step="10" placeholder="Ex: 450.00">
+                        </div>
+                    </form>
+                </div>
+
+                <div class="card" style="padding: 20px; border: 1px solid var(--border-color); border-radius: var(--radius-md); background-color: #f8fafc; display: flex; flex-direction: column; justify-content: space-between;">
+                    <div>
+                        <h4 style="font-size: 14px; font-weight: 700; color: var(--text-dark); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                            <span>⏱️</span> Análise de Viabilidade de SLA
+                        </h4>
+                        <div id="loc-sla-status-container" style="display: flex; flex-direction: column; gap: 8px; font-size: 12px;">
+                        </div>
+                    </div>
+                    <div id="loc-alert-banner" style="margin-top: 15px; padding: 12px; border-radius: 8px; font-size: 12px; font-weight: 600; display: none;">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="background-color: white; padding: 30px; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 15px;">
+                <h2 style="font-size: 24px; color: var(--text-dark);">Viabilidade do Cliente</h2>
+            </div>
+            <div class="grid-2-col">
+                <div class="card">
+                    <div class="card-header"><h2 class="card-title">Custos Fixos da Operação</h2></div>
+                    <form id="form-viability" class="form-grid">
+                        <div class="form-group"><label>Salário Técnico de Campo (c/ encargos)</label><input type="number" id="viab-salario-tec" class="form-control" value="0"></div>
+                        <div class="form-group"><label>Qtd. Técnicos Locados</label><input type="number" id="viab-qtd-tec" class="form-control" value="0"></div>
+                        <div class="form-group"><label>Salário Analista (Planejamento)</label><input type="number" id="viab-salario-ana" class="form-control" value="0"></div>
+                        <div class="form-group"><label>Software de Gestão (CMMS)</label><input type="number" id="viab-software" class="form-control" value="0"></div>
+                        <div class="form-group"><label>Veículos / Logística (Mensal)</label><input type="number" id="viab-veiculo" class="form-control" value="0"></div>
+                        <div class="form-group"><label>Ferramental (Amortizado Mês)</label><input type="number" id="viab-ferramental" class="form-control" value="0"></div>
+                        <div class="form-group"><label>Overhead de Mão de Obra (Ex: 0.10)</label><input type="number" id="viab-overhead" class="form-control" value="0" step="0.01"></div>
+                        <div class="form-group"><label>Reserva p/ Falha Catastrófica</label><input type="number" id="viab-reserva" class="form-control" value="0"></div>
+                        <div class="form-group divider"></div>
+                        <div class="form-group" style="grid-column: span 2;">
+                            <button type="button" class="btn btn-primary w-100" id="btn-update-viability">Atualizar Custos Fixos</button>
+                        </div>
+                    </form>
+                </div>
+                
+                <div class="card result-card" style="background-color: var(--primary-hover);">
+                    <div class="card-header"><h2 class="card-title text-white">Análise de Break-Even</h2></div>
+                    <div class="result-body">
+                        <div class="result-row"><span>Custos Fixos Totais:</span><span id="viab-total-fixed" class="text-white font-weight-bold">$ 0,00</span></div>
+                        <div class="divider bg-white-20"></div>
+                        <div class="highlight-box"><span class="highlight-label">Receita Mínima para Break-Even</span><strong class="highlight-value text-warning" id="viab-breakeven-revenue">$ 0,00</strong><span style="font-size: 12px; opacity: 0.7;">(Assumindo margem contrib. de 35%)</span></div>
+                        <div class="highlight-box mt-3" style="background: rgba(255,255,255,0.05); border: none;"><span class="highlight-label">Mínimo de Ativos Padrão</span><strong class="highlight-value" id="viab-breakeven-assets">0</strong><span style="font-size: 12px; opacity: 0.7;">(Base de $ 800/Mês)</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Acesso Rápido para Administrador -->
+        <script>
+            (function(){
+                const uData = sessionStorage.getItem('assetcare_user');
+                if (uData) {
+                    const u = JSON.parse(uData);
+                    if (u.nivel_acesso === 'Administrador') {
+                        document.write(`
+                            <div class="admin-quick-access no-print" style="margin-top: 40px; border-top: 1px dashed var(--border-color); padding-top: 20px;">
+                                <h3 style="font-size: 16px; font-weight: 600; color: var(--text-dark); margin-bottom: 15px;">⚡ Acesso Rápido</h3>
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
+                                    <a href="estoque-estrategico.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #dcfce7; color: #166534; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Estoque Estratégico</span>
+                                    </a>
+                                    <a href="clientes.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #e0f2fe; color: #0ea5e9; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Gestão de Clientes</span>
+                                    </a>
+                                    <a href="usuarios.html" style="background: white; padding: 12px; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); text-align: center; cursor: pointer; transition: all 0.2s ease; text-decoration: none; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border-color);"
+                                       onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='var(--shadow-md)'; this.style.borderColor='var(--primary-color)';"
+                                       onmouseout="this.style.transform='none'; this.style.boxShadow='var(--shadow-sm)'; this.style.borderColor='var(--border-color)';">
+                                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #fef08a; color: #854d0e; display: flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                                        </div>
+                                        <span style="font-weight: 600; color: var(--text-dark); font-size: 12px; font-family: 'Montserrat', sans-serif;">Controle de Acessos</span>
+                                    </a>
+                                </div>
+                            </div>
+                        `);
+                    }
+                }
+            })();
+        </script>
+    </main>
+
+    <footer style="background-color: var(--primary-color); color: white; padding: 20px 0; text-align: center; margin-top: auto;">
+        <div class="container">
+            <p style="font-size: 14px; opacity: 0.8;">&copy; 2026 IHTECH - Todos os direitos reservados.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const table    = document.getElementById('tabela-contratos');
+            const tbody    = document.getElementById('lista-contratos-body');
+            const loading  = document.getElementById('loading-message');
+            const label    = document.getElementById('cliente-label');
+            const btnLogout = document.getElementById('btn-logout');
+
+            // --- Auth Guard ---
+            const userData = sessionStorage.getItem('assetcare_user');
+            if (!userData) {
+                window.location.href = 'login.html';
+                return;
+            }
+            const user = JSON.parse(userData);
+            // --- URL Filtering / Memory Support ---
+            const urlParams = new URLSearchParams(window.location.search);
+            let routeId = urlParams.get('id_cliente');
+            let routeName = urlParams.get('nome');
+            let routeUnidade = urlParams.get('unidade');
+
+            let fetchUrl = '/api/contratos';
+            
+            if (user.nivel_acesso === 'Administrador') {
+                if (routeId) {
+                    sessionStorage.setItem('admin_target_id', routeId);
+                    if (routeName) sessionStorage.setItem('admin_target_nome', routeName);
+                    if (routeUnidade) sessionStorage.setItem('admin_target_unidade', routeUnidade);
+                } else {
+                    // Tenta resgatar da memória da sessão
+                    routeId = sessionStorage.getItem('admin_target_id');
+                    routeName = sessionStorage.getItem('admin_target_nome');
+                    routeUnidade = sessionStorage.getItem('admin_target_unidade');
+                }
+
+                if (routeId) {
+                    if (routeName && routeUnidade) {
+                        label.textContent = `${routeName} - ${routeUnidade}`;
+                    } else if (routeName) {
+                        label.textContent = `Cliente: ${routeName}`;
+                    } else {
+                        label.textContent = `Cliente: ${routeId}`;
+                    }
+                    fetchUrl += `?id_cliente=${routeId}`;
+                } else {
+                    label.textContent = 'IHTECH - Visão Geral';
+                }
+            } else {
+                label.textContent = `Cliente: ${user.nome_empresa}`;
+                fetchUrl += `?id_cliente=${user.id_cliente}`;
+            }
+
+            // --- Lógica do Botão Criar Contrato ---
+            const btnNovoContrato = document.getElementById('btn-novo-contrato');
+            if (btnNovoContrato) {
+                btnNovoContrato.addEventListener('click', () => {
+                    sessionStorage.removeItem('id_contrato_ativo');
+                    let simUrl = 'simulador.html';
+                    if (user.nivel_acesso === 'Administrador') {
+                        if (!routeId) {
+                            alert("Para criar um contrato, por favor volte à tela de Clientes e clique em 'Contratos' no cliente desejado.");
+                            return;
+                        }
+                        simUrl += `?id_cliente=${routeId}&nome=${encodeURIComponent(routeName)}`;
+                    }
+                    window.location.href = simUrl;
+                });
+            }
+
+            const btnContratoDescobertos = document.getElementById('btn-contrato-descobertos');
+            if (btnContratoDescobertos) {
+                btnContratoDescobertos.addEventListener('click', () => {
+                    if (!routeId) {
+                        alert("Para criar um contrato de ativos descobertos, por favor volte à tela de Clientes e selecione um cliente.");
+                        return;
+                    }
+                    window.location.href = `gerador-contrato.html?id_cliente=${routeId}&nome=${encodeURIComponent(routeName)}`;
+                });
+            }
+
+            const btnVoltarAdmin = document.getElementById('btn-voltar-admin');
+            if (btnVoltarAdmin && user.nivel_acesso !== 'Administrador') {
+                btnVoltarAdmin.style.display = 'none'; // Cliente sem acesso a listagem global
+            }
+
+            // --- Logout ---
+            if (btnLogout) {
+                btnLogout.addEventListener('click', () => {
+                    sessionStorage.removeItem('assetcare_user');
+                    sessionStorage.removeItem('id_contrato_ativo');
+                    window.location.href = 'login.html';
+                });
+            }
+
+            // --- Formatters ---
+            const formatCurrency = (val) => '$ ' + Number(val || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const formatDate = (str) => str ? str.split('-').reverse().join('/') : '—';
+
+            const badgeClass = (status) => {
+                if (status === 'Em Simulação') return 'badge-simulacao';
+                if (status === 'Solicitado')   return 'badge-solicitado';
+                if (status === 'Ativo')        return 'badge-ativo';
+                if (status === 'Negado')       return 'badge-negado';
+                return 'badge-simulacao';
+            };
+
+            // --- Carregar contratos (Admin vê todos, Cliente vê o seu) ---
+            try {
+                const response = await fetch(fetchUrl);
+                if (!response.ok) throw new Error();
+
+                const contratos = await response.json();
+                loading.style.display = 'none';
+                table.style.display = 'table';
+
+                if (contratos.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">Nenhum contrato encontrado. Clique em "Novo Contrato" para começar.</td></tr>';
+                } else {
+                    contratos.forEach(c => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td style="font-weight: 600; color: var(--primary-color); font-size: 13px;">${c.codigo_contrato}</td>
+                            <td>${formatDate(c.data_inicio)}</td>
+                            <td>${formatDate(c.data_renovacao)}</td>
+                            <td style="text-align:center;">${c.numero_ativos}</td>
+                            <td style="font-weight: 500;">${formatCurrency(c.valor_mensal)}</td>
+                            <td><span class="badge-status ${badgeClass(c.status)}" ${c.status === 'Negado' && c.motivo_recusa ? `title="Motivo: ${c.motivo_recusa}" style="cursor:help;"` : ''}>${c.status}</span></td>
+                            <td style="text-align:center; display:flex; gap:8px; justify-content:center;">
+                                <button onclick="abrirGeradorContrato(${c.id_contrato})" title="Editar / Emitir Minuta no Gerador" style="background:none; border:none; cursor:pointer;" class="btn-acao">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                                </button>
+                                ${(String(c.status).toLowerCase() === 'em simulação' || (String(c.status).toLowerCase() === 'negado' && user.nivel_acesso === 'Administrador')) ? `
+                                    <button onclick="executarContrato(${c.id_contrato})" title="Solicitar Aprovação ao Cliente" style="background:none; border:none; cursor:pointer;" class="btn-acao">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#065f46" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                    </button>
+                                    <button onclick="abrirSimulador(${c.id_contrato})" title="${String(c.status).toLowerCase() === 'negado' ? 'Editar e Reenviar' : 'Editar Simulação'}" style="background:none; border:none; cursor:pointer;" class="btn-acao">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                    </button>
+                                ` : `
+                                    <button onclick="abrirResumo(${c.id_contrato})" title="Visualizar Contrato" style="background:none; border:none; cursor:pointer;" class="btn-acao">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    </button>
+                                    <button onclick="window.baixarContratoPdf(${c.id_contrato})" title="Baixar Contrato em PDF" style="background:none; border:none; cursor:pointer;" class="btn-acao">
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                    </button>
+                                `}
+                                <button onclick="apagarContrato(${c.id_contrato})" title="Apagar Contrato" style="background:none; border:none; cursor:pointer;" class="btn-acao">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                }
+
+            } catch (error) {
+                loading.textContent = 'Ocorreu um erro ao carregar os contratos. Verifique se o servidor está rodando.';
+                loading.style.color = '#ef4444';
+            }
+
+            // --- Ações Globais da Tabela ---
+            window.prepararGeracao = (id) => {
+                alert('A funcionalidade de Gerar Contrato por este botão será implementada no próximo passo!');
+            };
+
+            window.abrirSimulador = (id_contrato) => {
+                sessionStorage.setItem('id_contrato_ativo', id_contrato);
+                let simUrl = 'simulador.html';
+                if (user.nivel_acesso === 'Administrador' && routeId) {
+                    simUrl += `?id_cliente=${routeId}&nome=${encodeURIComponent(routeName || '')}`;
+                }
+                window.location.href = simUrl;
+            };
+
+            window.abrirResumo = (id_contrato) => {
+                sessionStorage.setItem('id_contrato_ativo', id_contrato);
+                window.location.href = 'resumo-contrato.html';
+            };
+
+            window.abrirGeradorContrato = (id_contrato) => {
+                sessionStorage.setItem('id_contrato_ativo', id_contrato);
+                window.location.href = `gerador-contrato.html?id_contrato=${id_contrato}`;
+            };
+
+            window.apagarContrato = async (id_contrato) => {
+                if (!confirm('Deseja realmente apagar este contrato e todos os seus ativos?')) return;
+                try {
+                    const resp = await fetch(`/api/contratos/${id_contrato}`, { method: 'DELETE' });
+                    if (resp.ok) {
+                        alert('Contrato apagado!');
+                        window.location.reload();
+                    } else {
+                        alert('Erro ao apagar contrato.');
+                    }
+                } catch (e) { alert('Erro de conexão ao apagar contrato.'); }
+            };
+
+            window.executarContrato = async (id_contrato) => {
+                if (!confirm('Deseja solicitar este contrato?')) return;
+                try {
+                    const resp = await fetch(`/api/contratos/${id_contrato}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: 'Solicitado' })
+                    });
+                    if (resp.ok) {
+                        alert('Contrato solicitado com sucesso!');
+                        window.location.reload();
+                    } else {
+                        alert('Erro ao solicitar contrato.');
+                    }
+                } catch (e) { alert('Erro de conexão.'); }
+            };
+
+            // --- VIABILIDADE LOGIC ---
+            function calcViabilidadeNaTela() {
+                const salTec = parseFloat(document.getElementById('viab-salario-tec').value) || 0;
+                const qtdTec = parseInt(document.getElementById('viab-qtd-tec').value) || 0;
+                const salAna = parseFloat(document.getElementById('viab-salario-ana').value) || 0;
+                const soft = parseFloat(document.getElementById('viab-software').value) || 0;
+                const veic = parseFloat(document.getElementById('viab-veiculo').value) || 0;
+                const ferr = parseFloat(document.getElementById('viab-ferramental').value) || 0;
+                const overheadPercent = parseFloat(document.getElementById('viab-overhead').value) || 0;
+                const reserva = parseFloat(document.getElementById('viab-reserva').value) || 0;
+
+                const totalMaoDeObra = (salTec * qtdTec) + salAna;
+                const overhead = totalMaoDeObra * overheadPercent;
+                const totalFixos = totalMaoDeObra + overhead + soft + veic + ferr + reserva;
+
+                document.getElementById('viab-total-fixed').textContent = formatCurrency(totalFixos);
+
+                const margemContribuicao = 0.35;
+                const breakevenRev = totalFixos / margemContribuicao;
+                document.getElementById('viab-breakeven-revenue').textContent = formatCurrency(breakevenRev);
+
+                const ticketMedio = 800;
+                const breakevenAtivos = Math.ceil(breakevenRev / ticketMedio);
+                document.getElementById('viab-breakeven-assets').textContent = breakevenAtivos;
+            }
+
+            if (routeId) {
+                // Fetch the fixed costs for this client
+                try {
+                    const resp = await fetch(`/api/viabilidade/${routeId}`);
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        // Popula os inputs
+                        document.getElementById('viab-salario-tec').value = data.salario_tecnico;
+                        document.getElementById('viab-qtd-tec').value = data.qtd_tecnicos;
+                        document.getElementById('viab-salario-ana').value = data.salario_analista;
+                        document.getElementById('viab-software').value = data.software_gestao;
+                        document.getElementById('viab-veiculo').value = data.veiculo_logistica;
+                        document.getElementById('viab-ferramental').value = data.ferramental;
+                        document.getElementById('viab-overhead').value = data.overhead_mo;
+                        document.getElementById('viab-reserva').value = data.reserva_falha;
+                        
+                        // Atualiza a memoria global do app.js
+                        window.clientFixedCosts = data;
+                        
+                        // Executa calculo inicial na tela
+                        calcViabilidadeNaTela();
+                    }
+                } catch(e) {
+                    console.error("Erro ao carregar custos fixos", e);
+                }
+            }
+
+            // Listeners
+            const viabInputs = document.querySelectorAll('#form-viability input');
+            viabInputs.forEach(input => {
+                input.addEventListener('input', calcViabilidadeNaTela);
+            });
+
+            // --- LOGÍSTICA & LOCALIZAÇÃO LOGIC ---
+            const btnSalvarLoc = document.getElementById('btn-salvar-localizacao');
+            const btnEditarLoc = document.getElementById('btn-editar-logistica');
+
+            function setLogisticaSavedState() {
+                if (!btnSalvarLoc) return;
+                btnSalvarLoc.innerHTML = '✓ Salvo';
+                btnSalvarLoc.className = 'btn btn-outline btn-sm';
+                btnSalvarLoc.style.backgroundColor = '#f1f5f9';
+                btnSalvarLoc.style.color = '#64748b';
+                btnSalvarLoc.style.borderColor = '#cbd5e1';
+                btnSalvarLoc.style.cursor = 'default';
+                btnSalvarLoc.disabled = true;
+            }
+
+            function setLogisticaModifiedState() {
+                if (!btnSalvarLoc) return;
+                btnSalvarLoc.innerHTML = 'Salvar Logística';
+                btnSalvarLoc.className = 'btn btn-primary btn-sm';
+                btnSalvarLoc.style.backgroundColor = '';
+                btnSalvarLoc.style.color = '';
+                btnSalvarLoc.style.borderColor = '';
+                btnSalvarLoc.style.cursor = 'pointer';
+                btnSalvarLoc.disabled = false;
+            }
+
+            if (btnEditarLoc) {
+                btnEditarLoc.addEventListener('click', () => {
+                    setLogisticaModifiedState();
+                    const inputCidade = document.getElementById('loc-cidade-uf');
+                    if (inputCidade) inputCidade.focus();
+                });
+            }
+
+            function atualizarAnaliseSlaLogistica() {
+                const tempoViagem = parseFloat(document.getElementById('loc-tempo-viagem').value) || 0;
+                const container = document.getElementById('loc-sla-status-container');
+                const banner = document.getElementById('loc-alert-banner');
+                if (!container) return;
+
+                const slas = [
+                    { nome: 'Crítico (2-4h)', max: 4.0 },
+                    { nome: 'Prioritário (8-12h)', max: 12.0 },
+                    { nome: 'Padrão (24-48h)', max: 48.0 },
+                    { nome: 'Normal (72-120h)', max: 120.0 }
+                ];
+
+                let html = '';
+
+                slas.forEach(s => {
+                    const viavel = tempoViagem <= s.max;
+                    html += `
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: white; border-radius: 6px; border: 1px solid var(--border-color);">
+                            <span style="font-weight: 600; color: var(--text-dark);">${s.nome}</span>
+                            <span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; ${viavel ? 'background: #dcfce7; color: #166534;' : 'background: #fee2e2; color: #991b1b;'}">
+                                ${viavel ? '✓ Viável' : '❌ Incompatível (Viagem > SLA)'}
+                            </span>
+                        </div>
+                    `;
+                });
+
+                container.innerHTML = html;
+
+                if (banner) {
+                    if (tempoViagem > 4.0) {
+                        banner.style.display = 'block';
+                        banner.style.background = '#fef2f2';
+                        banner.style.color = '#991b1b';
+                        banner.style.border = '1px solid #fca5a5';
+                        banner.innerHTML = `⚠️ <strong>Desafio Operacional:</strong> O tempo de viagem para esta unidade é de <strong>${tempoViagem}h</strong>. Chamados com SLA Crítico (2-4h) estão fisicamente inviabilizados pela distância.`;
+                    } else if (tempoViagem > 2.0) {
+                        banner.style.display = 'block';
+                        banner.style.background = '#fffbeb';
+                        banner.style.color = '#92400e';
+                        banner.style.border = '1px solid #fcd34d';
+                        banner.innerHTML = `⚡ <strong>Atenção:</strong> Tempo de viagem de <strong>${tempoViagem}h</strong> requer logística acelerada para cumprir SLA Crítico.`;
+                    } else {
+                        banner.style.display = 'none';
+                    }
+                }
+            }
+
+            if (routeId) {
+                // Carregar dados de localização do cliente
+                try {
+                    const respLoc = await fetch(`/api/clientes/${routeId}`);
+                    if (respLoc.ok) {
+                        const clienteInfo = await respLoc.json();
+                        if (clienteInfo) {
+                            document.getElementById('loc-cidade-uf').value = clienteInfo.cidade_uf || '';
+                            document.getElementById('loc-distancia-km').value = clienteInfo.distancia_km || 0;
+                            document.getElementById('loc-tempo-viagem').value = clienteInfo.tempo_viagem_horas || 0;
+                            document.getElementById('loc-custo-deslocamento').value = clienteInfo.custo_deslocamento || 0;
+                            atualizarAnaliseSlaLogistica();
+                            setLogisticaSavedState();
+                        }
+                    }
+                } catch(e) {
+                    console.error("Erro ao carregar dados de localização do cliente", e);
+                }
+            }
+
+            // Event Listeners de localização
+            document.querySelectorAll('#form-localizacao-cliente input').forEach(inp => {
+                inp.addEventListener('input', () => {
+                    atualizarAnaliseSlaLogistica();
+                    setLogisticaModifiedState();
+                });
+            });
+
+            if (btnSalvarLoc) {
+                btnSalvarLoc.addEventListener('click', async () => {
+                    if (!routeId || btnSalvarLoc.disabled) return;
+                    btnSalvarLoc.textContent = "Salvando...";
+                    
+                    const payloadLoc = {
+                        cidade_uf: document.getElementById('loc-cidade-uf').value,
+                        distancia_km: parseFloat(document.getElementById('loc-distancia-km').value) || 0,
+                        tempo_viagem_horas: parseFloat(document.getElementById('loc-tempo-viagem').value) || 0,
+                        custo_deslocamento: parseFloat(document.getElementById('loc-custo-deslocamento').value) || 0
+                    };
+
+                    try {
+                        const resp = await fetch(`/api/clientes/${routeId}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payloadLoc)
+                        });
+                        if (resp.ok) {
+                            setLogisticaSavedState();
+                        } else {
+                            alert('Erro ao salvar dados de localização.');
+                            setLogisticaModifiedState();
+                        }
+                    } catch(e) {
+                        alert('Erro de conexão ao salvar localização.');
+                        setLogisticaModifiedState();
+                    }
+                });
+            }
+
+            document.getElementById('btn-update-viability').addEventListener('click', async () => {
+                if (!routeId) return;
+                const btn = document.getElementById('btn-update-viability');
+                btn.textContent = "Salvando...";
+                
+                const payload = {
+                    salario_tecnico: parseFloat(document.getElementById('viab-salario-tec').value) || 0,
+                    qtd_tecnicos: parseInt(document.getElementById('viab-qtd-tec').value) || 0,
+                    salario_analista: parseFloat(document.getElementById('viab-salario-ana').value) || 0,
+                    software_gestao: parseFloat(document.getElementById('viab-software').value) || 0,
+                    veiculo_logistica: parseFloat(document.getElementById('viab-veiculo').value) || 0,
+                    ferramental: parseFloat(document.getElementById('viab-ferramental').value) || 0,
+                    overhead_mo: parseFloat(document.getElementById('viab-overhead').value) || 0,
+                    reserva_falha: parseFloat(document.getElementById('viab-reserva').value) || 0
+                };
+
+                try {
+                    const resp = await fetch(`/api/viabilidade/${routeId}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (resp.ok) {
+                        window.clientFixedCosts = payload; // Atualiza a RAM
+                        alert('Custos fixos atualizados com sucesso!');
+                    } else {
+                        alert('Erro ao salvar custos fixos.');
+                    }
+                } catch(e) {
+                    alert('Falha na comunicação com o servidor.');
+                }
+                btn.textContent = "Atualizar Custos Fixos";
+            });
+
+            // ─── LÓGICA DO CONTROLE DE ATIVOS DA UNIDADE ───────────────────────────
+            let ativosInstaladosGlobal = [];
+            const kpiInstalados = document.getElementById('kpi-planta-instalados');
+            const kpiCobertos = document.getElementById('kpi-planta-cobertos');
+            const kpiSaude = document.getElementById('kpi-planta-saude');
+            const kpiRiscoAno = document.getElementById('kpi-planta-risco-ano');
+            const inputCustoPlanta = document.getElementById('viab-custo-parada-planta');
+            const plantMapNodes = document.getElementById('plant-map-nodes');
+
+            // Modal Elementos
+            const modalAtivo = document.getElementById('modal-cadastro-ativo-unidade');
+            const btnNovoAtivo = document.getElementById('btn-novo-ativo-unidade');
+            const btnFecharModal = document.getElementById('btn-fechar-modal-ativo-unidade');
+            const btnCancelarModal = document.getElementById('btn-cancelar-modal-ativo-unidade');
+            const formAtivo = document.getElementById('form-ativo-unidade');
+            const fabricanteSelect = document.getElementById('u-fabricante-select');
+            const resumoSelect = document.getElementById('u-resumo-select');
+            const orderNumberSelect = document.getElementById('u-order-number-select');
+
+            // Cockpit Elementos
+            const btnModoCockpit = document.getElementById('btn-modo-cockpit');
+            const btnSairCockpit = document.getElementById('btn-sair-cockpit');
+            const cockpitOverlay = document.getElementById('cockpit-overlay');
+
+            // Chatbot Elementos
+            const floatChatTrigger = document.getElementById('float-chat-trigger');
+            const floatChatContainer = document.getElementById('float-chat-container');
+            const btnCloseFloatChat = document.getElementById('btn-close-float-chat');
+            const floatChatInput = document.getElementById('float-chat-input');
+            const btnFloatChatSend = document.getElementById('btn-float-chat-send');
+            const floatChatMessages = document.getElementById('float-chat-messages');
+
+            const cockpitChatInput = document.getElementById('cockpit-chat-input');
+            const btnCockpitChatSend = document.getElementById('btn-cockpit-chat-send');
+            const cockpitChatMessages = document.getElementById('cockpit-chat-messages');
+
+            // jsPDF Relatório Elemento
+            const btnPdfRelatorio = document.getElementById('btn-pdf-relatorio');
+
+            // MTBFs padrões em anos (conforme db.js e escolhas)
+            const MTBF_LIMITS = {
+                'Motor': 4.5,
+                'Inversor': 6.0,
+                'PLC': 8.0,
+                'CARTÃO': 10.0,
+                'INTERFACE': 6.5
+            };
+
+            // MTTR padrão em horas
+            const MTTR_PADRAO = 24;
+
+            // Carregar Custo de Parada da Planta da sessão ou do localStorage
+            if (routeId) {
+                const savedCusto = localStorage.getItem(`custo_parada_planta_${routeId}`);
+                if (savedCusto) inputCustoPlanta.value = savedCusto;
+            }
+
+            // Escutar mudança no Custo de Parada
+            inputCustoPlanta.addEventListener('change', () => {
+                if (routeId) {
+                    localStorage.setItem(`custo_parada_planta_${routeId}`, inputCustoPlanta.value);
+                }
+                recalcularKPIsPlanta();
+            });
+
+            // --- CRUD Modal Actions ---
+            btnNovoAtivo.addEventListener('click', () => {
+                formAtivo.reset();
+                if (fabricanteSelect) fabricanteSelect.value = '';
+                if (resumoSelect) {
+                    resumoSelect.value = '';
+                    resumoSelect.disabled = true;
+                }
+                if (orderNumberSelect) {
+                    orderNumberSelect.value = '';
+                    orderNumberSelect.disabled = true;
+                }
+                
+                // Hide custom inputs
+                document.getElementById('u-fabricante').style.display = 'none';
+                document.getElementById('u-resumo').style.display = 'none';
+                document.getElementById('u-order-number').style.display = 'none';
+
+                document.getElementById('u-id-instalado').value = '';
+                document.getElementById('u-grupo').value = 'Motor';
+
+                // Trigger group change to set initial dropdown options
+                const event = new Event('change');
+                document.getElementById('u-grupo').dispatchEvent(event);
+
+                document.getElementById('modal-ativo-unidade-titulo').textContent = 'Adicionar Ativo da Unidade';
+                modalAtivo.style.display = 'flex';
+            });
+
+            // Cache de dados dinâmicos da API (Motor e Inversor)
+            let motorModelosCache = null;
+            let inversorModelosCache = null;
+
+            // Busca e armazena em cache os modelos de motor da API
+            const getMotorModelos = async () => {
+                if (motorModelosCache !== null) return motorModelosCache;
+                try {
+                    const resp = await fetch('/api/onboarding/motor-modelos');
+                    motorModelosCache = resp.ok ? await resp.json() : [];
+                } catch (e) {
+                    console.warn('Erro ao carregar motor-modelos:', e);
+                    motorModelosCache = [];
+                }
+                return motorModelosCache;
+            };
+
+            // Busca e armazena em cache os modelos de inversor da API
+            const getInversorModelos = async () => {
+                if (inversorModelosCache !== null) return inversorModelosCache;
+                try {
+                    const resp = await fetch('/api/onboarding/inversor-modelos');
+                    inversorModelosCache = resp.ok ? await resp.json() : [];
+                } catch (e) {
+                    console.warn('Erro ao carregar inversor-modelos:', e);
+                    inversorModelosCache = [];
+                }
+                return inversorModelosCache;
+            };
+
+            // Dados estáticos da planilha HardwareConfig_P12305_Codipsa
+            const hardwareConfigData = [
+                {
+                    grupo: "PLC",
+                    fabricante: "Siemens",
+                    resumo: "CPU 315-2 PN/DP",
+                    order_number: "6ES7 315-2EH14-0AB0",
+                    quantidade: 2,
+                    descricao: "Configuração do Hardware P12305 Codipsa. Firmware: V3.2. Ativo: Descontinuado. Substituto sugerido: CPU 1515-2 PN (6ES7 515-2AM02-0AB0)."
+                },
+                {
+                    grupo: "CARTÃO",
+                    fabricante: "Siemens",
+                    resumo: "DI16xDC24V",
+                    order_number: "6ES7 321-1BH02-0AA0",
+                    quantidade: 10,
+                    descricao: "Configuração do Hardware P12305 Codipsa. Módulo de Entrada Digital. Ativo: Descontinuado. Substituto sugerido: SM 1221 DC (6ES7 221-1BH32-0XB0)."
+                },
+                {
+                    grupo: "CARTÃO",
+                    fabricante: "Siemens",
+                    resumo: "DO16xAC120V/230V/1A",
+                    order_number: "6ES7 322-1FH00-0AA0",
+                    quantidade: 9,
+                    descricao: "Configuração do Hardware P12305 Codipsa. Módulo de Saída Digital. Ativo: Descontinuado. Substituto sugerido: SM 1222 AC (6ES7 222-1HH32-0XB0)."
+                },
+                {
+                    grupo: "CARTÃO",
+                    fabricante: "Siemens",
+                    resumo: "AI8x14Bit",
+                    order_number: "6ES7 331-7HF01-0AB0",
+                    quantidade: 6,
+                    descricao: "Configuração do Hardware P12305 Codipsa. Módulo de Entrada Analógica. Ativo: Descontinuado. Substituto sugerido: SM 1231 AI (6ES7 231-4HF32-0XB0)."
+                },
+                {
+                    grupo: "CARTÃO",
+                    fabricante: "Siemens",
+                    resumo: "AO4x12Bit",
+                    order_number: "6ES7 332-5HD01-0AB0",
+                    quantidade: 5,
+                    descricao: "Configuração do Hardware P12305 Codipsa. Módulo de Saída Analógica. Ativo: Descontinuado. Substituto sugerido: SM 1232 AQ (6ES7 232-4HD32-0XB0)."
+                },
+                {
+                    grupo: "CARTÃO",
+                    fabricante: "Siemens",
+                    resumo: "AO8x12Bit",
+                    order_number: "6ES7 332-5HF00-0AB0",
+                    quantidade: 1,
+                    descricao: "Configuração do Hardware P12305 Codipsa. Módulo de Saída Analógica. Ativo: Descontinuado. Substituto sugerido: SM 1232 AQ 8x (6ES7 232-4HF32-0XB0)."
+                },
+                {
+                    grupo: "INTERFACE",
+                    fabricante: "Siemens",
+                    resumo: "IM 153-1 (ET200M Interface Module)",
+                    order_number: "6ES7 153-1AA03-0XB0",
+                    quantidade: 8,
+                    descricao: "Configuração do Hardware P12305 Codipsa. Módulo de Interface. Ativo: Descontinuado. Substituto sugerido: IM 155-6 PN ST (6ES7 155-6AU01-0BN0)."
+                },
+                {
+                    grupo: "INTERFACE",
+                    fabricante: "Siemens",
+                    resumo: "IM 153-2 OD redundante (DP/PA Link)",
+                    order_number: "6ES7 153-2BA82-0XB0",
+                    quantidade: 1,
+                    descricao: "Configuração do Hardware P12305 Codipsa. Módulo de Interface. Ativo: Descontinuado. Substituto sugerido: IM 155-6 PN HF (6ES7 155-6AU30-0BN0)."
+                }
+            ];
+
+            // 1. Ouvinte do Grupo do Ativo (Habilita Fabricante)
+            const uGrupo = document.getElementById('u-grupo');
+
+            // Popula o select de fabricante com os dados fornecidos
+            const popularFabricanteSelect = (fabricantes) => {
+                fabricanteSelect.innerHTML = '';
+                // Reset dos dependentes
+                resumoSelect.innerHTML = '<option value="">-- Aguardando Fabricante --</option>';
+                resumoSelect.value = '';
+                resumoSelect.disabled = true;
+                document.getElementById('u-resumo').style.display = 'none';
+                orderNumberSelect.innerHTML = '<option value="">-- Aguardando Resumo --</option>';
+                orderNumberSelect.value = '';
+                orderNumberSelect.disabled = true;
+                document.getElementById('u-order-number').style.display = 'none';
+
+                if (fabricantes.length > 0) {
+                    fabricanteSelect.innerHTML = '<option value="">-- Selecionar Fabricante --</option>';
+                    fabricantes.forEach(f => {
+                        fabricanteSelect.innerHTML += `<option value="${f}">${f}</option>`;
+                    });
+                    fabricanteSelect.innerHTML += '<option value="__novo__">-- Novo Fabricante --</option>';
+                    fabricanteSelect.value = '';
+                    fabricanteSelect.disabled = false;
+                    document.getElementById('u-fabricante').style.display = 'none';
+                } else {
+                    fabricanteSelect.innerHTML = '<option value="__novo__">-- Novo Fabricante --</option>';
+                    fabricanteSelect.value = '__novo__';
+                    fabricanteSelect.disabled = false;
+                    document.getElementById('u-fabricante').style.display = 'block';
+                    document.getElementById('u-fabricante').value = '';
+                }
+            };
+
+            uGrupo.addEventListener('change', async () => {
+                const grupo = uGrupo.value;
+                
+                // Reset text values
+                document.getElementById('u-fabricante').value = '';
+                document.getElementById('u-resumo').value = '';
+                document.getElementById('u-order-number').value = '';
+
+                if (grupo === 'Motor') {
+                    // Busca fabricantes do catálogo de motores via API
+                    fabricanteSelect.innerHTML = '<option value="">⏳ Carregando catálogo...</option>';
+                    fabricanteSelect.disabled = true;
+                    const modelos = await getMotorModelos();
+                    const fabricantes = [...new Set(modelos.map(i => i.fabricante))].sort();
+                    popularFabricanteSelect(fabricantes);
+                } else if (grupo === 'Inversor') {
+                    // Busca fabricantes do catálogo de inversores via API
+                    fabricanteSelect.innerHTML = '<option value="">⏳ Carregando catálogo...</option>';
+                    fabricanteSelect.disabled = true;
+                    const modelos = await getInversorModelos();
+                    const fabricantes = [...new Set(modelos.map(i => i.fabricante))].sort();
+                    popularFabricanteSelect(fabricantes);
+                } else {
+                    // Grupos estáticos: PLC, CARTÃO, INTERFACE
+                    const items = hardwareConfigData.filter(i => i.grupo === grupo);
+                    const fabricantes = [...new Set(items.map(i => i.fabricante))];
+                    popularFabricanteSelect(fabricantes);
+                }
+            });
+
+            // 2. Ouvinte do Fabricante (Habilita Resumo)
+            fabricanteSelect.addEventListener('change', async () => {
+                const val = fabricanteSelect.value;
+                const grupo = uGrupo.value;
+
+                document.getElementById('u-resumo').value = '';
+                document.getElementById('u-order-number').value = '';
+
+                if (val === '__novo__') {
+                    document.getElementById('u-fabricante').style.display = 'block';
+                    document.getElementById('u-fabricante').value = '';
+                    document.getElementById('u-fabricante').focus();
+
+                    resumoSelect.innerHTML = '<option value="__novo__">-- Novo Resumo --</option>';
+                    resumoSelect.value = '__novo__';
+                    resumoSelect.disabled = false;
+                    document.getElementById('u-resumo').style.display = 'block';
+                    document.getElementById('u-resumo').value = '';
+
+                    orderNumberSelect.innerHTML = '<option value="__novo__">-- Novo Order Number --</option>';
+                    orderNumberSelect.value = '__novo__';
+                    orderNumberSelect.disabled = false;
+                    document.getElementById('u-order-number').style.display = 'block';
+                    document.getElementById('u-order-number').value = '';
+                } else if (val === '') {
+                    document.getElementById('u-fabricante').style.display = 'none';
+                    document.getElementById('u-fabricante').value = '';
+
+                    resumoSelect.innerHTML = '<option value="">-- Aguardando Fabricante --</option>';
+                    resumoSelect.value = '';
+                    resumoSelect.disabled = true;
+                    document.getElementById('u-resumo').style.display = 'none';
+
+                    orderNumberSelect.innerHTML = '<option value="">-- Aguardando Resumo --</option>';
+                    orderNumberSelect.value = '';
+                    orderNumberSelect.disabled = true;
+                    document.getElementById('u-order-number').style.display = 'none';
+                } else {
+                    document.getElementById('u-fabricante').style.display = 'none';
+                    document.getElementById('u-fabricante').value = val;
+
+                    let resumos = [];
+
+                    if (grupo === 'Motor') {
+                        // Resumo técnico = "Modelo" da base de motores
+                        const modelos = await getMotorModelos();
+                        resumos = [...new Set(modelos.filter(i => i.fabricante === val).map(i => i.modelo))].sort();
+                    } else if (grupo === 'Inversor') {
+                        // Resumo técnico = "Família - Modelo" da base de inversores
+                        const modelos = await getInversorModelos();
+                        resumos = [...new Set(modelos.filter(i => i.fabricante === val).map(i => i.familia ? `${i.familia} - ${i.modelo}` : i.modelo))].sort();
+                    } else {
+                        const items = hardwareConfigData.filter(i => i.grupo === grupo && i.fabricante === val);
+                        resumos = [...new Set(items.map(i => i.resumo))];
+                    }
+
+                    resumoSelect.innerHTML = '<option value="">-- Selecionar Resumo Técnico --</option>';
+                    resumos.forEach(r => {
+                        resumoSelect.innerHTML += `<option value="${r}">${r}</option>`;
+                    });
+                    resumoSelect.innerHTML += '<option value="__novo__">-- Novo Resumo --</option>';
+                    resumoSelect.value = '';
+                    resumoSelect.disabled = false;
+                    document.getElementById('u-resumo').style.display = 'none';
+
+                    orderNumberSelect.innerHTML = '<option value="">-- Aguardando Resumo --</option>';
+                    orderNumberSelect.value = '';
+                    orderNumberSelect.disabled = true;
+                    document.getElementById('u-order-number').style.display = 'none';
+                }
+            });
+
+            // 3. Ouvinte do Resumo (Habilita Order Number)
+            resumoSelect.addEventListener('change', () => {
+                const val = resumoSelect.value;
+                const grupo = uGrupo.value;
+                const fabricante = fabricanteSelect.value;
+
+                document.getElementById('u-order-number').value = '';
+
+                if (val === '__novo__') {
+                    document.getElementById('u-resumo').style.display = 'block';
+                    document.getElementById('u-resumo').value = '';
+                    document.getElementById('u-resumo').focus();
+
+                    orderNumberSelect.innerHTML = '<option value="__novo__">-- Novo Order Number --</option>';
+                    orderNumberSelect.value = '__novo__';
+                    orderNumberSelect.disabled = false;
+                    document.getElementById('u-order-number').style.display = 'block';
+                    document.getElementById('u-order-number').value = '';
+                } else if (val === '') {
+                    document.getElementById('u-resumo').style.display = 'none';
+                    document.getElementById('u-resumo').value = '';
+
+                    orderNumberSelect.innerHTML = '<option value="">-- Aguardando Resumo --</option>';
+                    orderNumberSelect.value = '';
+                    orderNumberSelect.disabled = true;
+                    document.getElementById('u-order-number').style.display = 'none';
+                } else {
+                    document.getElementById('u-resumo').style.display = 'none';
+                    document.getElementById('u-resumo').value = val;
+
+                    if (grupo === 'Motor' || grupo === 'Inversor') {
+                        // Motor/Inversor: Order Number é opcional, entrada livre
+                        orderNumberSelect.innerHTML = '<option value="">-- Opcional: Digitar Número de Série --</option><option value="__novo__">-- Digitar Manualmente --</option>';
+                        orderNumberSelect.value = '';
+                        orderNumberSelect.disabled = false;
+                        document.getElementById('u-order-number').style.display = 'none';
+                    } else {
+                        const items = hardwareConfigData.filter(i => i.grupo === grupo && i.fabricante === fabricante && i.resumo === val);
+                        const orders = [...new Set(items.map(i => i.order_number))];
+
+                        orderNumberSelect.innerHTML = '<option value="">-- Selecionar Order Number --</option>';
+                        orders.forEach(o => {
+                            orderNumberSelect.innerHTML += `<option value="${o}">${o}</option>`;
+                        });
+                        orderNumberSelect.innerHTML += '<option value="__novo__">-- Novo Order Number --</option>';
+                        orderNumberSelect.value = '';
+                        orderNumberSelect.disabled = false;
+                        document.getElementById('u-order-number').style.display = 'none';
+                    }
+                }
+            });
+
+            // 4. Ouvinte do Order Number (Pega quantidade e descrição se aplicável)
+            orderNumberSelect.addEventListener('change', () => {
+                const val = orderNumberSelect.value;
+                const grupo = uGrupo.value;
+                const fabricante = fabricanteSelect.value;
+                const resumo = resumoSelect.value;
+
+                if (val === '__novo__') {
+                    document.getElementById('u-order-number').style.display = 'block';
+                    document.getElementById('u-order-number').value = '';
+                    document.getElementById('u-order-number').focus();
+                } else if (val === '') {
+                    document.getElementById('u-order-number').style.display = 'none';
+                    document.getElementById('u-order-number').value = '';
+                } else {
+                    document.getElementById('u-order-number').style.display = 'none';
+                    document.getElementById('u-order-number').value = val;
+
+                    // Auto-preenchimento de Quantidade e Descrição se constar na base Codipsa
+                    const matching = hardwareConfigData.find(i => i.grupo === grupo && i.fabricante === fabricante && i.resumo === resumo && i.order_number === val);
+                    if (matching) {
+                        document.getElementById('u-quantidade').value = matching.quantidade;
+                        document.getElementById('u-descricao').value = matching.descricao;
+                    }
+                }
+            });
+
+            // Sincronizar inputs de texto customizados
+            document.getElementById('u-fabricante').addEventListener('input', (e) => {
+            });
+            document.getElementById('u-resumo').addEventListener('input', (e) => {
+            });
+            document.getElementById('u-order-number').addEventListener('input', (e) => {
+            });
+
+            const fecharModalAtivo = () => { modalAtivo.style.display = 'none'; };
+            btnFecharModal.addEventListener('click', fecharModalAtivo);
+            btnCancelarModal.addEventListener('click', fecharModalAtivo);
+
+            formAtivo.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const id_instalado = document.getElementById('u-id-instalado').value;
+                const isEdit = id_instalado !== '';
+
+                // Para demonstrações e testes, gerar score de saúde randômico
+                const saudeRand = Math.floor(Math.random() * 85) + 15; // Entre 15% e 100%
+
+                const payload = {
+                    id_cliente: routeId || 1,
+                    grupo: document.getElementById('u-grupo').value,
+                    fabricante: document.getElementById('u-fabricante').value,
+                    tipo: document.getElementById('u-grupo').value,
+                    order_number: document.getElementById('u-order-number').value,
+                    resumo: document.getElementById('u-resumo').value,
+                    quantidade: parseInt(document.getElementById('u-quantidade').value) || 1,
+                    criticidade: document.getElementById('u-criticidade').value,
+                    redundante: parseInt(document.getElementById('u-redundante').value) || 0,
+                    valor_estimado: parseFloat(document.getElementById('u-valor-estimado').value) || null,
+                    downtime_custo_hora: parseFloat(document.getElementById('u-custo-parada-hora').value) || 0.0,
+                    descricao: document.getElementById('u-descricao').value,
+                    saude_percent: saudeRand,
+                    ativo_status: document.getElementById('u-ativo-status').value || 'Vigente'
+                };
+
+                // Se for edição, mantém a saúde anterior ou herda
+                if (isEdit) {
+                    const ativoExistente = ativosInstaladosGlobal.find(a => String(a.id_instalado) === String(id_instalado));
+                    if (ativoExistente) payload.saude_percent = ativoExistente.saude_percent;
+                }
+
+                try {
+                    let url = '/api/ativos-instalados';
+                    let method = 'POST';
+                    if (isEdit) {
+                        url += `/${id_instalado}`;
+                        method = 'PUT';
+                    }
+
+                    const response = await fetch(url, {
+                        method,
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.ok) {
+                        fecharModalAtivo();
+                        await carregarAtivosInstalados();
+                        alert(isEdit ? 'Ativo atualizado!' : 'Ativo cadastrado! Se não constava no Estoque Estratégico, foi gerado um cadastro automático com Qtd = 0.');
+                    } else {
+                        alert('Erro ao salvar ativo.');
+                    }
+                } catch (err) {
+                    alert('Falha de conexão com o servidor.');
+                }
+            });
+
+            window.editarAtivoInstalado = (id) => {
+                const at = ativosInstaladosGlobal.find(a => String(a.id_instalado) === String(id));
+                if (!at) return;
+
+                document.getElementById('u-id-instalado').value = at.id_instalado;
+                document.getElementById('u-grupo').value = at.grupo;
+                
+                // Trigger grupo change to update selects
+                const grupoEvent = new Event('change');
+                document.getElementById('u-grupo').dispatchEvent(grupoEvent);
+
+                // Check if the manufacturer exists in the config for this group
+                const fabSelect = document.getElementById('u-fabricante-select');
+                let foundFab = false;
+                for (let i = 0; i < fabSelect.options.length; i++) {
+                    if (fabSelect.options[i].value === at.fabricante) {
+                        fabSelect.value = at.fabricante;
+                        foundFab = true;
+                        break;
+                    }
+                }
+                if (!foundFab) {
+                    fabSelect.value = '__novo__';
+                }
+                const fabEvent = new Event('change');
+                fabSelect.dispatchEvent(fabEvent);
+
+                // Check if resumen exists
+                const resSelect = document.getElementById('u-resumo-select');
+                let foundRes = false;
+                for (let i = 0; i < resSelect.options.length; i++) {
+                    if (resSelect.options[i].value === at.resumo) {
+                        resSelect.value = at.resumo;
+                        foundRes = true;
+                        break;
+                    }
+                }
+                if (!foundRes) {
+                    resSelect.value = '__novo__';
+                }
+                const resEvent = new Event('change');
+                resSelect.dispatchEvent(resEvent);
+
+                // Check if order number exists
+                const ordSelect = document.getElementById('u-order-number-select');
+                let foundOrd = false;
+                for (let i = 0; i < ordSelect.options.length; i++) {
+                    if (ordSelect.options[i].value === at.order_number) {
+                        ordSelect.value = at.order_number;
+                        foundOrd = true;
+                        break;
+                    }
+                }
+                if (!foundOrd) {
+                    ordSelect.value = '__novo__';
+                }
+                const ordEvent = new Event('change');
+                ordSelect.dispatchEvent(ordEvent);
+
+                // Fill text inputs as well in case they are shown
+                document.getElementById('u-fabricante').value = at.fabricante || '';
+                document.getElementById('u-order-number').value = at.order_number || '';
+                document.getElementById('u-resumo').value = at.resumo || '';
+
+                document.getElementById('u-quantidade').value = at.quantidade || 1;
+                document.getElementById('u-ativo-status').value = at.ativo_status || 'Vigente';
+                document.getElementById('u-criticidade').value = at.criticidade || 'Média';
+                document.getElementById('u-redundante').value = at.redundante || 0;
+                document.getElementById('u-valor-estimado').value = at.valor_estimado || '';
+                document.getElementById('u-custo-parada-hora').value = at.downtime_custo_hora || '';
+                document.getElementById('u-descricao').value = at.descricao || '';
+
+                document.getElementById('modal-ativo-unidade-titulo').textContent = 'Editar Ativo da Unidade';
+                modalAtivo.style.display = 'flex';
+            };
+
+            window.excluirAtivoInstalado = async (id) => {
+                if (!confirm('Deseja realmente remover este ativo instalado?')) return;
+                try {
+                    const resp = await fetch(`/api/ativos-instalados/${id}`, { method: 'DELETE' });
+                    if (resp.ok) {
+                        await carregarAtivosInstalados();
+                    } else {
+                        alert('Erro ao remover ativo.');
+                    }
+                } catch (e) {
+                    alert('Erro de conexão ao remover.');
+                }
+            };
+
+            // --- Carregar e Renderizar ---
+            async function carregarAtivosInstalados() {
+                if (!routeId) return;
+                try {
+                    const response = await fetch(`/api/clientes/${routeId}/ativos-instalados`);
+                    if (response.ok) {
+                        ativosInstaladosGlobal = await response.json();
+                        recalcularKPIsPlanta();
+                        renderizarTabelaAtivos();
+                        renderizarMapaDaPlanta();
+                        if (cockpitOverlay.style.display === 'block') {
+                            atualizarCockpitView();
+                        }
+                    }
+                } catch (err) {
+                    console.error("Erro ao carregar ativos instalados:", err);
+                }
+            }
+
+            // Recalcular Saúde e Risco da Planta
+            function recalcularKPIsPlanta() {
+                const total = ativosInstaladosGlobal.length;
+                kpiInstalados.textContent = total;
+
+                const cobertos = ativosInstaladosGlobal.filter(a => a.coberto === 1).length;
+                kpiCobertos.textContent = cobertos;
+
+                // Custo de Parada Geral
+                const custoPlantaHora = parseFloat(inputCustoPlanta.value) || 0.0;
+
+                // 1. Saúde da planta calculada como média ponderada por criticidade (Alta=3, Média=2, Baixa=1)
+                let somaPonderadaSaude = 0;
+                let somaPesos = 0;
+                let riscoAnualAcumulado = 0;
+
+                ativosInstaladosGlobal.forEach(a => {
+                    let peso = 2;
+                    if (a.criticidade === 'Alta') peso = 3;
+                    if (a.criticidade === 'Baixa') peso = 1;
+
+                    somaPonderadaSaude += (a.saude_percent * peso);
+                    somaPesos += peso;
+
+                    // 2. Risco financeiro acumulado se NÃO coberto
+                    if (a.coberto === 0) {
+                        const mtbfAnos = MTBF_LIMITS[a.grupo] || 5.0;
+                        const custoHoraAtivo = a.downtime_custo_hora > 0 ? a.downtime_custo_hora : custoPlantaHora;
+                        
+                        // Risco = Qtd * (Custo/h * MTTR) / MTBF
+                        let riscoAtivo = a.quantidade * (custoHoraAtivo * MTTR_PADRAO) / mtbfAnos;
+                        
+                        // Se redundante, reduz 90% do risco
+                        if (a.redundante === 1) {
+                            riscoAtivo = riscoAtivo * 0.1;
+                        }
+                        riscoAnualAcumulado += riscoAtivo;
+                    }
+                });
+
+                const saudeFinal = somaPesos > 0 ? Math.round(somaPonderadaSaude / somaPesos) : 100;
+                kpiSaude.textContent = `${saudeFinal}%`;
+                kpiRiscoAno.textContent = formatCurrency(riscoAnualAcumulado);
+
+                // Mudar a cor da saúde
+                const cardSaude = document.getElementById('kpi-planta-saude-card');
+                cardSaude.style.borderTopColor = saudeFinal >= 90 ? '#10B981' : (saudeFinal >= 70 ? '#F59E0B' : (saudeFinal >= 50 ? '#f97316' : '#EF4444'));
+            }
+
+            // Renderizar Marcadores Coloridos no Blueprint
+            function renderizarMapaDaPlanta() {
+                plantMapNodes.innerHTML = '';
+                ativosInstaladosGlobal.forEach((a, index) => {
+                    // Mapeamento estável com base no ID
+                    const idNum = a.id_instalado || index;
+                    const x = (idNum * 19) % 80 + 10; // Deixa margem
+                    const y = (idNum * 37) % 65 + 15;
+
+                    const dot = document.createElement('div');
+                    dot.className = `map-node ${a.saude_percent >= 90 ? 'node-green' : (a.saude_percent >= 70 ? 'node-yellow' : (a.saude_percent >= 50 ? 'node-orange' : 'node-red'))}`;
+                    dot.style.left = `${x}%`;
+                    dot.style.top = `${y}%`;
+                    dot.textContent = idNum;
+                    dot.title = `${a.fabricante} ${a.tipo} (${a.saude_percent}%)`;
+                    
+                    dot.addEventListener('click', () => {
+                        // Rolar até o elemento correspondente
+                        const row = document.getElementById(`row-ativo-${a.id_instalado}`);
+                        if (row) {
+                            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            
+                            // Abrir acordeon correspondente apenas se for Motor
+                            if (a.grupo === 'Motor') {
+                                setTimeout(() => {
+                                    row.click();
+                                }, 300);
+                            }
+                        }
+                    });
+
+                    plantMapNodes.appendChild(dot);
+                });
+            }
+
+            // Renderizar Grid da Tabela
+            function renderizarTabelaAtivos() {
+                const container = document.getElementById('container-ativos-secoes');
+                if (!container) return;
+                container.innerHTML = '';
+
+                // Mapeamento dos grupos com seus títulos em português
+                const gruposConfig = [
+                    { key: 'CARTÃO', title: 'Cartões' },
+                    { key: 'INTERFACE', title: 'Interfaces' },
+                    { key: 'Inversor', title: 'Inversores' },
+                    { key: 'Motor', title: 'Motores' },
+                    { key: 'PLC', title: 'PLCs' }
+                ];
+
+                let totalRenderizados = 0;
+
+                gruposConfig.forEach(g => {
+                    const filtrados = ativosInstaladosGlobal.filter(a => a.grupo === g.key);
+                    if (filtrados.length === 0) return; // Mostrar somente se houver ativo deste tipo cadastrado
+
+                    totalRenderizados++;
+
+                    // Criar cabeçalho da seção
+                    const sectionHeader = document.createElement('div');
+                    sectionHeader.style.cssText = 'margin-top: 15px; margin-bottom: 10px; border-bottom: 2px solid var(--primary-color); padding-bottom: 8px;';
+                    sectionHeader.innerHTML = `<h3 style="font-size: 16px; color: var(--text-dark); font-weight: 700; margin: 0;">${g.title}</h3>`;
+                    container.appendChild(sectionHeader);
+
+                    // Criar tabela para este grupo
+                    const tableDiv = document.createElement('div');
+                    tableDiv.className = 'table-responsive';
+                    tableDiv.style.marginTop = '0';
+                    tableDiv.style.marginBottom = '15px';
+
+                    const table = document.createElement('table');
+                    table.className = 'table-contracts';
+                    table.style.width = '100%';
+
+                    // Cabeçalho da tabela (sem a coluna "Tipo")
+                    table.innerHTML = `
+                        <thead>
+                            <tr>
+                                <th style="width: 80px; text-align: center;">Saúde</th>
+                                <th>Fabricante / Modelo</th>
+                                <th>Resumo Técnico</th>
+                                <th style="text-align: center;">Ciclo do Ativo</th>
+                                <th>Quantidade</th>
+                                <th>Order Number</th>
+                                <th>Criticidade</th>
+                                <th>Redundante</th>
+                                <th>Valor Estimado</th>
+                                <th>Cobertura</th>
+                                <th style="width: 110px; text-align: center;">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    `;
+
+                    const tbody = table.querySelector('tbody');
+
+                    filtrados.forEach(a => {
+                        const tr = document.createElement('tr');
+                        tr.id = `row-ativo-${a.id_instalado}`;
+                        
+                        const isMotor = a.grupo === 'Motor';
+                        tr.style.cursor = isMotor ? 'pointer' : 'default';
+                        
+                        const corSaude = a.saude_percent >= 90 ? '#10B981' : (a.saude_percent >= 70 ? '#F59E0B' : (a.saude_percent >= 50 ? '#f97316' : '#EF4444'));
+                        const statusText = a.saude_percent >= 90 ? '🟢 Saudável' : (a.saude_percent >= 70 ? '🟡 Atenção' : (a.saude_percent >= 50 ? '🟠 Manutenção' : '🔴 Crítico'));
+
+                        const isStatusCicloGroup = (a.grupo === 'Inversor' || a.grupo === 'PLC' || a.grupo === 'CARTÃO' || a.grupo === 'INTERFACE');
+                        const statusCicloBadge = isStatusCicloGroup ? (
+                            a.ativo_status === 'Descontinuado'
+                            ? '<span style="background:#fef2f2; color:#b91c1c; border:1px solid #fca5a5; padding:2px 8px; border-radius:12px; font-size:10px; font-weight:700;">🔴 Descontinuado</span>'
+                            : '<span style="background:#f0fdf4; color:#15803d; border:1px solid #86efac; padding:2px 8px; border-radius:12px; font-size:10px; font-weight:700;">🟢 Vigente</span>'
+                        ) : '<span style="color:var(--text-muted);">—</span>';
+
+                        tr.innerHTML = `
+                            <td style="text-align:center;"><span style="color:${corSaude}; font-weight:700;">${statusText} (${a.saude_percent}%)</span></td>
+                            <td style="font-weight:600;">${a.fabricante} ${a.tipo}</td>
+                            <td style="font-size:12px; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${a.resumo || '—'}</td>
+                            <td style="text-align:center;">${statusCicloBadge}</td>
+                            <td style="text-align:center;">${a.quantidade}</td>
+                            <td style="font-family:monospace; font-size:12px;">${a.order_number || '—'}</td>
+                            <td><span style="font-weight:600; color:${a.criticidade === 'Alta' ? '#EF4444' : (a.criticidade === 'Média' ? '#f59e0b' : '#64748b')}">${a.criticidade}</span></td>
+                            <td>${a.redundante === 1 ? 'Sim (Backup)' : 'Não'}</td>
+                            <td style="font-weight:500;">${a.valor_estimado ? formatCurrency(a.valor_estimado) : '—'}</td>
+                            <td>
+                                ${a.coberto === 1 
+                                    ? `<span class="badge-coberto">Coberto (${a.contrato_cobertura || 'Ativo'})</span>` 
+                                    : `<span class="badge-descoberto">Descoberto</span>`}
+                            </td>
+                            <td style="text-align:center;" onclick="event.stopPropagation();">
+                                ${a.datasheet_url ? `
+                                    <a href="${a.datasheet_url}" target="_blank" download title="Baixar Datasheet (PDF)" style="display:inline-flex; align-items:center; text-decoration:none; margin-right:6px;" onclick="event.stopPropagation();">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" title="Datasheet PDF"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><polyline points="9 15 12 18 15 15"></polyline></svg>
+                                    </a>
+                                ` : ''}
+                                <a href="etiqueta-qr.html?id=${a.id_instalado}" target="_blank" title="Imprimir Etiqueta QR Code" style="display:inline-flex; align-items:center; text-decoration:none; margin-right:6px; color:#0f172a;" onclick="event.stopPropagation();">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" title="Etiqueta QR Code"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                                </a>
+                                <button onclick="editarAtivoInstalado(${a.id_instalado})" class="btn-acao" title="Editar Ativo" style="background:none; border:none; cursor:pointer; margin-right:6px;">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                </button>
+                                <button onclick="excluirAtivoInstalado(${a.id_instalado})" class="btn-acao" title="Excluir Ativo" style="background:none; border:none; cursor:pointer;">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                </button>
+                            </td>
+                        `;
+
+                        tbody.appendChild(tr);
+
+                        if (isMotor) {
+                            // Row expansível de detalhes (Sanfona Accordion)
+                            const trDetails = document.createElement('tr');
+                            trDetails.id = `details-ativo-${a.id_instalado}`;
+                            trDetails.className = 'accordion-details';
+                            trDetails.innerHTML = `
+                                <td colspan="10">
+                                    <div class="detail-tabs">
+                                        <button class="detail-tab-btn active" data-pane="realtime-${a.id_instalado}">📊 Tempo Real</button>
+                                        <button class="detail-tab-btn" data-pane="preditiva-${a.id_instalado}">🧠 Inteligência Preditiva</button>
+                                        <button class="detail-tab-btn" data-pane="financeiro-${a.id_instalado}">💰 Indicadores Financeiros</button>
+                                        <button class="detail-tab-btn" data-pane="historico-${a.id_instalado}">📋 Gestão & Backups</button>
+                                    </div>
+
+                                    <!-- Pane 1: Tempo Real -->
+                                    <div class="detail-pane active" id="pane-realtime-${a.id_instalado}">
+                                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap:15px; font-size:12px;">
+                                            <div style="background:white; padding:12px; border:1px solid #cbd5e1; border-radius:8px;">
+                                                <span style="color:#64748b; font-size:10px; font-weight:600; text-transform:uppercase;">Vibração Global</span>
+                                                <strong style="display:block; font-size:16px; margin-top:4px;" id="val-vibe-${a.id_instalado}">0.0 mm/s</strong>
+                                                <div class="sparkline-mock" id="spark-vibe-${a.id_instalado}"></div>
+                                            </div>
+                                            <div style="background:white; padding:12px; border:1px solid #cbd5e1; border-radius:8px;">
+                                                <span style="color:#64748b; font-size:10px; font-weight:600; text-transform:uppercase;">Temperatura Rolam.</span>
+                                                <strong style="display:block; font-size:16px; margin-top:4px;" id="val-temp-${a.id_instalado}">0.0 °C</strong>
+                                                <div class="sparkline-mock" id="spark-temp-${a.id_instalado}"></div>
+                                            </div>
+                                            <div style="background:white; padding:12px; border:1px solid #cbd5e1; border-radius:8px;">
+                                                <span style="color:#64748b; font-size:10px; font-weight:600; text-transform:uppercase;">Corrente Média</span>
+                                                <strong style="display:block; font-size:16px; margin-top:4px;" id="val-curr-${a.id_instalado}">0.0 A</strong>
+                                            </div>
+                                            <div style="background:white; padding:12px; border:1px solid #cbd5e1; border-radius:8px;">
+                                                 <span style="color:#64748b; font-size:10px; font-weight:600; text-transform:uppercase;">OEE Calculado</span>
+                                                 <strong style="display:block; font-size:16px; margin-top:4px;" id="val-oee-${a.id_instalado}">0%</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Pane 2: Preditiva -->
+                                    <div class="detail-pane" id="pane-preditiva-${a.id_instalado}">
+                                        <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:20px; font-size:12px;">
+                                             <div style="background:white; padding:15px; border:1px solid #cbd5e1; border-radius:8px;">
+                                                  <div style="font-weight:700; color:var(--text-dark); margin-bottom:8px;">Diagnóstico da IA AssetCare:</div>
+                                                  <p style="margin:4px 0;" id="pred-causa-${a.id_instalado}">Causa: —</p>
+                                                  <p style="margin:4px 0;" id="pred-confianca-${a.id_instalado}">Confiança da Análise: —</p>
+                                                  <p style="margin:4px 0;" id="pred-tempo-${a.id_instalado}">Previsão de Intervenção: —</p>
+                                             </div>
+                                             <div style="background:rgba(14,165,233,0.06); padding:15px; border:1px solid rgba(14,165,233,0.15); border-radius:8px; display:flex; flex-direction:column; justify-content:center;">
+                                                  <strong style="color:#0ea5e9;">Ação Preventiva Recomendada:</strong>
+                                                  <span style="margin-top:6px; font-size:12px; line-height:1.4;" id="pred-recom-${a.id_instalado}">Carregando...</span>
+                                             </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Pane 3: Financeiro -->
+                                    <div class="detail-pane" id="pane-financeiro-${a.id_instalado}">
+                                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:15px; font-size:12px;">
+                                             <div style="background:white; padding:12px; border:1px solid #cbd5e1; border-radius:8px;">
+                                                  <span style="color:#64748b; font-size:10px;">Valor de Reposição</span>
+                                                  <strong style="display:block; font-size:14px; margin-top:4px;" id="fin-reposicao-${a.id_instalado}">$ 0,00</strong>
+                                             </div>
+                                             <div style="background:white; padding:12px; border:1px solid #cbd5e1; border-radius:8px;">
+                                                  <span style="color:#64748b; font-size:10px;">Custo de Parada Horário</span>
+                                                  <strong style="display:block; font-size:14px; color:#EF4444; margin-top:4px;" id="fin-parada-hora-${a.id_instalado}">$ 0,00</strong>
+                                             </div>
+                                             <div style="background:white; padding:12px; border:1px solid #cbd5e1; border-radius:8px;">
+                                                  <span style="color:#64748b; font-size:10px;">MTBF Teórico</span>
+                                                  <strong style="display:block; font-size:14px; margin-top:4px;" id="fin-mtbf-${a.id_instalado}">—</strong>
+                                             </div>
+                                             <div style="background:#f0fdf4; padding:12px; border:1px solid #bbf7d0; border-radius:8px;">
+                                                  <span style="color:#166534; font-size:9px; font-weight:700; text-transform:uppercase;">Economia Preventiva ROI</span>
+                                                  <strong style="display:block; font-size:15px; color:#10b981; margin-top:4px;" id="fin-roi-${a.id_instalado}">$ 0,00</strong>
+                                             </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Pane 4: Gestão & Histórico -->
+                                    <div class="detail-pane" id="pane-historico-${a.id_instalado}">
+                                        <div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:20px; font-size:12px;">
+                                             <div>
+                                                  <div style="font-weight:700; color:var(--text-dark); margin-bottom:8px;">Histórico de Intervenções:</div>
+                                                  <div id="hist-timeline-${a.id_instalado}" style="display:flex; flex-direction:column; gap:8px;">
+                                                       <!-- Filled dynamically -->
+                                                  </div>
+                                             </div>
+                                             <div style="background:white; padding:15px; border:1px solid #cbd5e1; border-radius:8px; display:flex; flex-direction:column; gap:10px;">
+                                                  <strong style="color:var(--text-dark);">Upload de Backup / Documento</strong>
+                                                  <p style="font-size:10px; color:var(--text-muted); margin:0;">
+                                                       ${a.grupo === 'PLC' ? 'Carregue o backup atual do programa do PLC (máx 50MB)' : 'Adicione fichas técnicas, laudos ou fotos'}
+                                                  </p>
+                                                  <form id="upload-form-${a.id_instalado}" style="display:flex; flex-direction:column; gap:8px;">
+                                                       <input type="file" name="file" id="file-${a.id_instalado}" style="font-size:11px;" required>
+                                                       <button type="submit" class="btn btn-primary btn-sm" style="padding:4px 8px; font-size:11px;">Carregar Arquivo</button>
+                                                  </form>
+                                             </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            `;
+
+                            // Toggle expand accordion row
+                            tr.addEventListener('click', () => {
+                                const activeDetails = document.querySelectorAll('.accordion-details.active');
+                                const isAlreadyActive = trDetails.classList.contains('active');
+
+                                activeDetails.forEach(row => row.classList.remove('active'));
+
+                                if (!isAlreadyActive) {
+                                    trDetails.classList.add('active');
+                                    carregarDetalhesAtivoNaTela(a);
+                                }
+                            });
+
+                            tbody.appendChild(trDetails);
+                        }
+                    });
+
+                    tableDiv.appendChild(table);
+                    container.appendChild(tableDiv);
+                });
+
+                if (totalRenderizados === 0) {
+                    container.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-muted); font-size:16px;">Nenhum ativo cadastrado para esta unidade. Clique em "Adicionar Ativo" para começar.</div>`;
+                }
+            }
+
+            // Alimentar abas de detalhes do ativo de forma dinâmica
+            function carregarDetalhesAtivoNaTela(ativo) {
+                const id = ativo.id_instalado;
+                const panel = document.getElementById(`details-ativo-${id}`);
+                
+                // Configurar cliques nas abas internas
+                const subTabs = panel.querySelectorAll('.detail-tab-btn');
+                subTabs.forEach(tb => {
+                    tb.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        subTabs.forEach(t => t.classList.remove('active'));
+                        tb.classList.add('active');
+
+                        const targetPaneId = tb.getAttribute('data-pane');
+                        const panes = panel.querySelectorAll('.detail-pane');
+                        panes.forEach(pane => {
+                            if (pane.id === `pane-${targetPaneId}`) pane.classList.add('active');
+                            else pane.classList.remove('active');
+                        });
+                    });
+                });
+
+                // 1. Simular Telemetria com base no Score de Saúde
+                const vibeVal = document.getElementById(`val-vibe-${id}`);
+                const tempVal = document.getElementById(`val-temp-${id}`);
+                const currVal = document.getElementById(`val-curr-${id}`);
+                const oeeVal = document.getElementById(`val-oee-${id}`);
+
+                const sparkVibe = document.getElementById(`spark-vibe-${id}`);
+                const sparkTemp = document.getElementById(`spark-temp-${id}`);
+
+                let vibe = 0.8;
+                let temp = 32.5;
+                let curr = 18.2;
+                let oee = 94;
+
+                if (ativo.saude_percent >= 90) { // 🟢
+                    vibe = (Math.random() * 0.9 + 0.1).toFixed(2);
+                    temp = (Math.random() * 15 + 25).toFixed(1);
+                    curr = (Math.random() * 4 + 16).toFixed(1);
+                    oee = Math.floor(Math.random() * 8 + 91);
+                } else if (ativo.saude_percent >= 70) { // 🟡
+                    vibe = (Math.random() * 1.4 + 1.6).toFixed(2);
+                    temp = (Math.random() * 14 + 46).toFixed(1);
+                    curr = (Math.random() * 6 + 18).toFixed(1);
+                    oee = Math.floor(Math.random() * 9 + 80);
+                } else if (ativo.saude_percent >= 50) { // 🟠
+                    vibe = (Math.random() * 1.4 + 3.1).toFixed(2);
+                    temp = (Math.random() * 14 + 61).toFixed(1);
+                    curr = (Math.random() * 8 + 22).toFixed(1);
+                    oee = Math.floor(Math.random() * 9 + 70);
+                } else { // 🔴
+                    vibe = (Math.random() * 4 + 4.6).toFixed(2);
+                    temp = (Math.random() * 22 + 76).toFixed(1);
+                    curr = (Math.random() * 12 + 28).toFixed(1);
+                    oee = Math.floor(Math.random() * 39 + 30);
+                }
+
+                vibeVal.textContent = `${vibe} mm/s`;
+                tempVal.textContent = `${temp} °C`;
+                currVal.textContent = `${curr} A`;
+                oeeVal.textContent = `${oee}%`;
+
+                // Render Sparklines
+                sparkVibe.innerHTML = '';
+                sparkTemp.innerHTML = '';
+                for (let i = 0; i < 15; i++) {
+                    const h1 = Math.floor(Math.random() * 18 + 5);
+                    const h2 = Math.floor(Math.random() * 18 + 5);
+                    
+                    const b1 = document.createElement('span');
+                    b1.className = 'sparkline-bar';
+                    b1.style.height = `${h1}px`;
+                    b1.style.backgroundColor = ativo.saude_percent >= 90 ? '#10B981' : (ativo.saude_percent >= 70 ? '#F59E0B' : '#EF4444');
+                    
+                    const b2 = document.createElement('span');
+                    b2.className = 'sparkline-bar';
+                    b2.style.height = `${h2}px`;
+                    b2.style.backgroundColor = b1.style.backgroundColor;
+
+                    sparkVibe.appendChild(b1);
+                    sparkTemp.appendChild(b2);
+                }
+
+                // 2. Inteligência Preditiva
+                const causaLabel = document.getElementById(`pred-causa-${id}`);
+                const confLabel = document.getElementById(`pred-confianca-${id}`);
+                const tempoLabel = document.getElementById(`pred-tempo-${id}`);
+                const recomLabel = document.getElementById(`pred-recom-${id}`);
+
+                if (ativo.saude_percent >= 90) {
+                    causaLabel.innerHTML = `Causa: <strong>Nenhuma anomalia</strong>`;
+                    confLabel.textContent = `Confiança da Análise: 99.8%`;
+                    tempoLabel.innerHTML = `Previsão de Intervenção: <span style="color:#10b981; font-weight:700;">Seguro</span>`;
+                    recomLabel.textContent = `Nenhuma ação requerida. Manter rotina normal de inspeções visuais.`;
+                } else if (ativo.saude_percent >= 70) {
+                    causaLabel.innerHTML = `Causa: <strong>Desalinhamento Leve / Desgaste natural</strong>`;
+                    confLabel.textContent = `Confiança da Análise: 78%`;
+                    tempoLabel.innerHTML = `Previsão de Intervenção: <span style="color:#f59e0b; font-weight:700;">60 a 90 dias</span>`;
+                    recomLabel.textContent = `Realizar alinhamento a laser na próxima parada programada da linha de produção.`;
+                } else if (ativo.saude_percent >= 50) {
+                    causaLabel.innerHTML = `Causa: <strong>Desbalanceamento / Desalinhamento Axial</strong>`;
+                    confLabel.textContent = `Confiança da Análise: 85%`;
+                    tempoLabel.innerHTML = `Previsão de Intervenção: <span style="color:#f97316; font-weight:700;">20 a 45 dias</span>`;
+                    recomLabel.textContent = `Verificar acoplamentos e realizar balanceamento corretivo no próximo final de semana.`;
+                } else {
+                    causaLabel.innerHTML = `Causa: <strong>Falha crítica no Rolamento (Pista Externa)</strong>`;
+                    confLabel.textContent = `Confiança da Análise: 94%`;
+                    tempoLabel.innerHTML = `Previsão de Intervenção: <span style="color:#ef4444; font-weight:700;">Imediato (10 a 15 dias)</span>`;
+                    recomLabel.textContent = `Trocar rolamentos traseiro/dianteiro urgentemente para evitar travamento mecânico catastrófico do motor.`;
+                }
+
+                // 3. Indicadores Financeiros
+                // Se o ativo não tiver valor preenchido, herdar base do catálogo
+                let valorReposicao = ativo.valor_estimado;
+                if (!valorReposicao) {
+                    if (ativo.grupo === 'Motor') valorReposicao = 12500;
+                    else if (ativo.grupo === 'Inversor') valorReposicao = 9500;
+                    else if (ativo.grupo === 'PLC') valorReposicao = 15000;
+                    else if (ativo.grupo === 'CARTÃO') valorReposicao = 3500;
+                    else valorReposicao = 6000;
+                }
+
+                const custoPlantaHora = parseFloat(inputCustoPlanta.value) || 0.0;
+                const custoParadaHora = ativo.downtime_custo_hora > 0 ? ativo.downtime_custo_hora : custoPlantaHora;
+
+                const mtbfAnos = MTBF_LIMITS[ativo.grupo] || 5.0;
+
+                document.getElementById(`fin-reposicao-${id}`).textContent = formatCurrency(valorReposicao);
+                document.getElementById(`fin-parada-hora-${id}`).textContent = `${formatCurrency(custoParadaHora)}/h`;
+                document.getElementById(`fin-mtbf-${id}`).textContent = `${mtbfAnos} anos`;
+
+                // ROI Preventivo: Economia Prevista = (Custo Parada/h * MTTR) - Custo Reparo
+                const custoReparo = valorReposicao * 0.15; // Reparo custa ~15% da reposição
+                const custoParadaEvitado = custoParadaHora * MTTR_PADRAO;
+                let economiaRoi = custoParadaEvitado - custoReparo;
+                if (economiaRoi < 0) economiaRoi = 0;
+
+                document.getElementById(`fin-roi-${id}`).textContent = formatCurrency(economiaRoi);
+
+                // 4. Histórico de Intervenções e Backups
+                const timeline = document.getElementById(`hist-timeline-${id}`);
+                timeline.innerHTML = `
+                    <div style="border-left:2px solid var(--primary-color); padding-left:12px; position:relative; margin-bottom:8px;">
+                         <span style="width:8px; height:8px; border-radius:50%; background:var(--primary-color); position:absolute; left:-5px; top:4px;"></span>
+                         <span style="font-size:10px; color:#64748b;">02/08/2026</span>
+                         <p style="margin:2px 0; font-weight:600;">Levantamento Técnico Inicial</p>
+                         <p style="margin:0; font-size:11px; color:#64748b;">Ativo cadastrado no banco da unidade pelo engenheiro IHTECH.</p>
+                    </div>
+                `;
+
+                // Formulário de Upload de backups
+                const formUpload = document.getElementById(`upload-form-${id}`);
+                formUpload.onsubmit = async (e) => {
+                    e.preventDefault();
+                    const fileInput = document.getElementById(`file-${id}`);
+                    if (!fileInput.files || fileInput.files.length === 0) return;
+
+                    const fd = new FormData();
+                    fd.append('file', fileInput.files[0]);
+                    fd.append('id_ativo', id);
+                    fd.append('id_usuario', user.id_usuario);
+                    fd.append('nome_usuario', user.nome);
+
+                    const btnUp = formUpload.querySelector('button');
+                    btnUp.textContent = 'Enviando...';
+                    btnUp.disabled = true;
+
+                    try {
+                        const res = await fetch('/api/onboarding/upload-backup', {
+                            method: 'POST',
+                            body: fd
+                        });
+                        if (res.ok) {
+                            const data = await res.json();
+                            alert('Arquivo enviado com sucesso!');
+                            fileInput.value = '';
+                            
+                            // Adiciona na timeline na hora
+                            const entry = document.createElement('div');
+                            entry.style.cssText = 'border-left:2px solid #10B981; padding-left:12px; position:relative; margin-bottom:8px;';
+                            entry.innerHTML = `
+                                 <span style="width:8px; height:8px; border-radius:50%; background:#10B981; position:absolute; left:-5px; top:4px;"></span>
+                                 <span style="font-size:10px; color:#64748b;">Hoje</span>
+                                 <p style="margin:2px 0; font-weight:600;">Backup Enviado: ${data.nome_original}</p>
+                                 <p style="margin:0; font-size:11px; color:#64748b;">
+                                      Arquivo salvo no servidor. <a href="${data.caminho_arquivo}" target="_blank" style="color:var(--primary-color); font-weight:700;">Baixar Backup</a>
+                                 </p>
+                            `;
+                            timeline.appendChild(entry);
+                        } else {
+                            alert('Falha no upload do arquivo.');
+                        }
+                    } catch (errUp) {
+                        alert('Erro de conexão ao enviar arquivo.');
+                    }
+                    btnUp.textContent = 'Carregar Arquivo';
+                    btnUp.disabled = false;
+                };
+            }
+
+            // --- Lógica do MODO COCKPIT ---
+            btnModoCockpit.addEventListener('click', () => {
+                document.body.classList.add('cockpit-open');
+                cockpitOverlay.style.display = 'block';
+                atualizarCockpitView();
+            });
+
+            btnSairCockpit.addEventListener('click', () => {
+                document.body.classList.remove('cockpit-open');
+                cockpitOverlay.style.display = 'none';
+            });
+
+            function atualizarCockpitView() {
+                // KPIs topo
+                const total = ativosInstaladosGlobal.length;
+                const online = total - ativosInstaladosGlobal.filter(a => a.saude_percent < 30).length; // <30% considerará "offline/em pane"
+                document.getElementById('c-online-ratio').textContent = `${online} / ${total} Online`;
+
+                const vibeValues = ativosInstaladosGlobal.map(a => a.saude_percent >= 90 ? 0.6 : (a.saude_percent >= 70 ? 2.1 : (a.saude_percent >= 50 ? 3.8 : 6.2)));
+                const sumVibe = vibeValues.reduce((acc, curr) => acc + curr, 0);
+                const avgVibe = total > 0 ? (sumVibe / total).toFixed(2) : '0.00';
+                document.getElementById('c-avg-vibe').textContent = `${avgVibe} mm/s`;
+
+                // Contagens de saúde
+                const green = ativosInstaladosGlobal.filter(a => a.saude_percent >= 90).length;
+                const yellow = ativosInstaladosGlobal.filter(a => a.saude_percent >= 70 && a.saude_percent < 90).length;
+                const orange = ativosInstaladosGlobal.filter(a => a.saude_percent >= 50 && a.saude_percent < 70).length;
+                const red = ativosInstaladosGlobal.filter(a => a.saude_percent < 50).length;
+
+                document.getElementById('c-count-green').textContent = green;
+                document.getElementById('c-count-yellow').textContent = yellow;
+                document.getElementById('c-count-orange').textContent = orange;
+                document.getElementById('c-count-red').textContent = red;
+
+                // Risco
+                const riskVal = document.getElementById('kpi-planta-risco-ano').textContent;
+                document.getElementById('c-kpi-total-risco').textContent = riskVal;
+
+                // Economia (ROI Total)
+                const custoPlantaHora = parseFloat(inputCustoPlanta.value) || 0.0;
+                let economiaTotal = 0;
+                ativosInstaladosGlobal.forEach(a => {
+                     if (a.coberto === 1) {
+                          const valorReposicao = a.valor_estimado || (a.grupo === 'Motor' ? 12500 : 9500);
+                          const custoParada = a.downtime_custo_hora > 0 ? a.downtime_custo_hora : custoPlantaHora;
+                          const evitado = (custoParada * MTTR_PADRAO) - (valorReposicao * 0.15);
+                          if (evitado > 0) economiaTotal += evitado;
+                     }
+                });
+                document.getElementById('c-kpi-saving').textContent = formatCurrency(economiaTotal);
+
+                // Listagem de Monitoramento
+                const listContainer = document.getElementById('cockpit-realtime-list');
+                listContainer.innerHTML = '';
+
+                ativosInstaladosGlobal.forEach(a => {
+                     const item = document.createElement('div');
+                     item.style.cssText = 'background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.05); padding:8px 12px; border-radius:8px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-size:11px;';
+                     
+                     const colorNode = a.saude_percent >= 90 ? '#10B981' : (a.saude_percent >= 70 ? '#F59E0B' : (a.saude_percent >= 50 ? '#f97316' : '#EF4444'));
+                     const vibeVal = a.saude_percent >= 90 ? 0.6 : (a.saude_percent >= 70 ? 2.1 : (a.saude_percent >= 50 ? 3.8 : 6.2));
+
+                     item.innerHTML = `
+                          <div>
+                               <strong style="color:#fff;">${a.fabricante} ${a.tipo}</strong>
+                               <span style="display:block; font-size:9px; color:#64748b;">${a.grupo} · ${a.order_number || '—'}</span>
+                          </div>
+                          <div style="text-align:right;">
+                               <span style="color:${colorNode}; font-weight:700;">${a.saude_percent}%</span>
+                               <span style="display:block; font-size:9px; color:#94a3b8;">${vibeVal} mm/s</span>
+                          </div>
+                     `;
+
+                     item.addEventListener('click', () => {
+                          selecionarAtivoNoCockpit(a);
+                     });
+                     listContainer.appendChild(item);
+                });
+
+                // Rankings de Engenharia
+                const rankTemp = document.getElementById('c-rank-temp');
+                const rankVib = document.getElementById('c-rank-vib');
+                rankTemp.innerHTML = '';
+                rankVib.innerHTML = '';
+
+                // Simular ranking de maior temperatura
+                const ordenadosTemp = [...ativosInstaladosGlobal].map(a => {
+                     const temp = a.saude_percent >= 90 ? 32 : (a.saude_percent >= 70 ? 55 : (a.saude_percent >= 50 ? 68 : 86));
+                     return { tag: `${a.fabricante} ${a.tipo}`, temp };
+                }).sort((a,b) => b.temp - a.temp).slice(0, 4);
+
+                ordenadosTemp.forEach((item, idx) => {
+                     const r = document.createElement('div');
+                     r.style.cssText = 'display:flex; justify-content:space-between; margin-bottom:2px;';
+                     r.innerHTML = `<span>${idx+1}. ${item.tag}</span><strong style="color:#ef4444;">${item.temp}°C</strong>`;
+                     rankTemp.appendChild(r);
+                });
+
+                // Simular ranking de maior vibração
+                const ordenadosVib = [...ativosInstaladosGlobal].map(a => {
+                     const vibe = a.saude_percent >= 90 ? 0.6 : (a.saude_percent >= 70 ? 2.1 : (a.saude_percent >= 50 ? 3.8 : 6.2));
+                     return { tag: `${a.fabricante} ${a.tipo}`, vibe };
+                }).sort((a,b) => b.vibe - a.vibe).slice(0, 4);
+
+                ordenadosVib.forEach((item, idx) => {
+                     const r = document.createElement('div');
+                     r.style.cssText = 'display:flex; justify-content:space-between; margin-bottom:2px;';
+                     r.innerHTML = `<span>${idx+1}. ${item.tag}</span><strong style="color:#f59e0b;">${item.vibe} mm/s</strong>`;
+                     rankVib.appendChild(r);
+                });
+
+                // Blueprint do Cockpit
+                const cockpitMap = document.getElementById('cockpit-plant-map-nodes');
+                cockpitMap.innerHTML = '';
+                ativosInstaladosGlobal.forEach((a, index) => {
+                    const idNum = a.id_instalado || index;
+                    const x = (idNum * 19) % 80 + 10;
+                    const y = (idNum * 37) % 60 + 15;
+
+                    const dot = document.createElement('div');
+                    dot.className = `map-node ${a.saude_percent >= 90 ? 'node-green' : (a.saude_percent >= 70 ? 'node-yellow' : (a.saude_percent >= 50 ? 'node-orange' : 'node-red'))}`;
+                    dot.style.left = `${x}%`;
+                    dot.style.top = `${y}%`;
+                    dot.style.width = '14px';
+                    dot.style.height = '14px';
+                    dot.style.fontSize = '8px';
+                    dot.textContent = idNum;
+                    dot.title = `${a.fabricante} (${a.saude_percent}%)`;
+                    
+                    dot.addEventListener('click', () => {
+                         selecionarAtivoNoCockpit(a);
+                    });
+                    cockpitMap.appendChild(dot);
+                });
+
+                // Selecionar o primeiro por padrão
+                if (ativosInstaladosGlobal.length > 0) {
+                     selecionarAtivoNoCockpit(ativosInstaladosGlobal[0]);
+                }
+            }
+
+            // Seleção de um ativo específico no cockpit
+            function selecionarAtivoNoCockpit(ativo) {
+                 const id = ativo.id_instalado;
+                 
+                 // Aba Preditiva
+                 document.getElementById('c-pred-empty').style.display = 'none';
+                 const predContent = document.getElementById('c-pred-content');
+                 predContent.style.display = 'flex';
+                 document.getElementById('c-pred-tag').textContent = `${ativo.fabricante} ${ativo.tipo} (ID: ${id})`;
+
+                 const healthBadge = document.getElementById('c-pred-health-badge');
+                 healthBadge.textContent = `${ativo.saude_percent}% Saúde`;
+                 healthBadge.className = '';
+                 healthBadge.style.backgroundColor = ativo.saude_percent >= 90 ? '#10B981' : (ativo.saude_percent >= 70 ? '#F59E0B' : (ativo.saude_percent >= 50 ? '#f97316' : '#EF4444'));
+
+                 const prob = document.getElementById('c-pred-problem');
+                 const days = document.getElementById('c-pred-days');
+                 const recom = document.getElementById('c-pred-recom');
+
+                 if (ativo.saude_percent >= 90) {
+                      prob.textContent = 'Normal';
+                      days.textContent = 'Seguro';
+                      days.style.color = '#10B981';
+                      recom.textContent = 'Ativo operando em parâmetros ideais de velocidade, vibração e temperatura. Manter inspeção de rotina.';
+                 } else if (ativo.saude_percent >= 70) {
+                      prob.textContent = 'Desalinhamento Leve';
+                      days.textContent = '60-90 dias';
+                      days.style.color = '#f59e0b';
+                      recom.textContent = 'Recomenda-se realizar conferência de alinhamento de acoplamento na próxima parada preventiva.';
+                 } else if (ativo.saude_percent >= 50) {
+                      prob.textContent = 'Desbalanceamento / Chapa solta';
+                      days.textContent = '20-45 dias';
+                      days.style.color = '#f97316';
+                      recom.textContent = 'Recomenda-se reaperto de fixação e balanceamento corretivo no próximo final de semana.';
+                 } else {
+                      prob.textContent = 'Quebra de Pista de Rolamento';
+                      days.textContent = 'Imediato (10d)';
+                      days.style.color = '#ef4444';
+                      recom.textContent = 'Intervenção Crítica! Agendar parada e substituição emergencial de rolamentos para evitar queima elétrica.';
+                 }
+
+                 // Aba Financeira
+                 document.getElementById('c-fin-empty').style.display = 'none';
+                 document.getElementById('c-fin-content').style.display = 'grid';
+
+                 let reposicao = ativo.valor_estimado || (ativo.grupo === 'Motor' ? 12500 : 9500);
+                 const custoPlantaHora = parseFloat(inputCustoPlanta.value) || 0.0;
+                 const custoParada = ativo.downtime_custo_hora > 0 ? ativo.downtime_custo_hora : custoPlantaHora;
+                 const mtbfAnos = MTBF_LIMITS[ativo.grupo] || 5.0;
+
+                 document.getElementById('c-fin-reposicao').textContent = formatCurrency(reposicao);
+                 document.getElementById('c-fin-parada-hora').textContent = `${formatCurrency(custoParada)}/h`;
+                 document.getElementById('c-fin-mtbf').textContent = `${mtbfAnos} anos`;
+                 
+                 const OEE = ativo.saude_percent >= 90 ? 94 : (ativo.saude_percent >= 70 ? 84 : (ativo.saude_percent >= 50 ? 73 : 52));
+                 document.getElementById('c-fin-oee').textContent = `${OEE}%`;
+
+                 const custoRep = reposicao * 0.15;
+                 const evitadoVal = (custoParada * MTTR_PADRAO) - custoRep;
+                 document.getElementById('c-fin-reparo').textContent = formatCurrency(custoRep);
+                 document.getElementById('c-fin-roi').textContent = formatCurrency(evitadoVal > 0 ? evitadoVal : 0);
+
+                 // Aba Histórico
+                 document.getElementById('c-hist-empty').style.display = 'none';
+                 const histTimeline = document.getElementById('c-hist-timeline');
+                 histTimeline.style.display = 'flex';
+                 histTimeline.innerHTML = `
+                      <div style="border-left:2px solid #38bdf8; padding-left:12px; position:relative;">
+                           <span style="width:6px; height:6px; border-radius:50%; background:#38bdf8; position:absolute; left:-4px; top:4px;"></span>
+                           <span style="font-size:9px; color:#64748b;">02/08/2026</span>
+                           <div style="font-weight:600; color:#fff;">Levantamento Técnico Inicial</div>
+                           <div style="color:#94a3b8; font-size:10px;">Ativo cadastrado no banco da unidade pelo engenheiro IHTECH.</div>
+                      </div>
+                 `;
+            }
+
+            // --- Lógica do CHATBOT DE IA CONVERSACIONAL ---
+            function toggleFloatChat() {
+                 const disp = floatChatContainer.style.display;
+                 floatChatContainer.style.display = disp === 'flex' ? 'none' : 'flex';
+            }
+            floatChatTrigger.addEventListener('click', toggleFloatChat);
+            btnCloseFloatChat.addEventListener('click', toggleFloatChat);
+
+            // Processador de perguntas mock
+            function processarPerguntaIA(pergunta) {
+                 const query = pergunta.toLowerCase();
+                 let resposta = '';
+
+                 if (query.includes('risco') || query.includes('critico') || query.includes('falha') || query.includes('atencao') || query.includes('alert')) {
+                      const deRisco = ativosInstaladosGlobal.filter(a => a.saude_percent < 90);
+                      if (deRisco.length === 0) {
+                           resposta = 'Excelente notícia! Todos os ativos instalados na fábrica estão operando perfeitamente saudáveis (100% de cobertura operacional).';
+                      } else {
+                           resposta = `Identifiquei <strong>${deRisco.length} ativos</strong> com desvios na planta:<br>`;
+                           deRisco.forEach(a => {
+                                const statusNode = a.saude_percent >= 70 ? '🟡 Atenção' : (a.saude_percent >= 50 ? '🟠 Manutenção' : '🔴 Crítico');
+                                resposta += `• <strong>${a.fabricante} ${a.tipo}</strong>: Saúde em ${a.saude_percent}% (${statusNode}). Previsão de intervenção em ${a.saude_percent < 50 ? '10-15' : '45'} dias.<br>`;
+                           });
+                      }
+                 } else if (query.includes('econom') || query.includes('poup') || query.includes('roi') || query.includes('financeiro') || query.includes('dinheiro') || query.includes('salv')) {
+                      const custoPlantaHora = parseFloat(inputCustoPlanta.value) || 0.0;
+                      let economiaTotal = 0;
+                      ativosInstaladosGlobal.forEach(a => {
+                           if (a.coberto === 1) {
+                                const valorReposicao = a.valor_estimado || (a.grupo === 'Motor' ? 12500 : 9500);
+                                const custoParada = a.downtime_custo_hora > 0 ? a.downtime_custo_hora : custoPlantaHora;
+                                const evitado = (custoParada * MTTR_PADRAO) - (valorReposicao * 0.15);
+                                if (evitado > 0) economiaTotal += evitado;
+                           }
+                      });
+                      resposta = `Sob os ativos cobertos atualmente pelo AssetCare, estimamos um **Custo Evitado de ${formatCurrency(economiaTotal)}** nos últimos 12 meses, evitando falhas mecânicas severas que parariam a linha de produção por mais de 24 horas.`;
+                 } else if (query.includes('temp') || query.includes('quente') || query.includes('grau') || query.includes('calor')) {
+                      const maxTempAtivo = [...ativosInstaladosGlobal].map(a => {
+                           const temp = a.saude_percent >= 90 ? 32 : (a.saude_percent >= 70 ? 55 : (a.saude_percent >= 50 ? 68 : 86));
+                           return { tag: `${a.fabricante} ${a.tipo}`, temp };
+                      }).sort((a,b) => b.temp - a.temp)[0];
+
+                      if (maxTempAtivo) {
+                           resposta = `O ativo com maior temperatura de operação registrada é o **${maxTempAtivo.tag}** com **${maxTempAtivo.temp}°C**, indicando necessidade de acompanhamento térmico ou lubrificação.`;
+                      } else {
+                           resposta = `Não há ativos cadastrados no momento para leitura de temperatura.`;
+                      }
+                 } else {
+                      resposta = `Desculpe, não entendi a pergunta. Você pode me perguntar sobre os riscos de falha (ex: "quais motores têm risco?"), sobre a temperatura ("qual motor está mais quente?") ou sobre o retorno financeiro ("quanto economizamos?").`;
+                 }
+
+                 return resposta;
+            }
+
+            // Envio no chat flutuante
+            btnFloatChatSend.addEventListener('click', enviarMensagemFloatChat);
+            floatChatInput.addEventListener('keypress', (e) => {
+                 if (e.key === 'Enter') enviarMensagemFloatChat();
+            });
+
+            function enviarMensagemFloatChat() {
+                 const text = floatChatInput.value.trim();
+                 if (!text) return;
+
+                 // Mensagem do usuário
+                 const userMsg = document.createElement('div');
+                 userMsg.style.cssText = 'background:#e2e8f0; padding:8px; border-radius:6px; max-width:85%; align-self:flex-end;';
+                 userMsg.innerHTML = `<strong>Você:</strong> ${text}`;
+                 floatChatMessages.appendChild(userMsg);
+
+                 floatChatInput.value = '';
+                 floatChatMessages.scrollTop = floatChatMessages.scrollHeight;
+
+                 // Resposta IA
+                 setTimeout(() => {
+                      const answer = processarPerguntaIA(text);
+                      const iaMsg = document.createElement('div');
+                      iaMsg.style.cssText = 'background:#f1f5f9; padding:8px; border-radius:6px; max-width:85%; border-left:2px solid var(--primary-color);';
+                      iaMsg.innerHTML = `<strong>AssetCare:</strong> ${answer}`;
+                      floatChatMessages.appendChild(iaMsg);
+                      floatChatMessages.scrollTop = floatChatMessages.scrollHeight;
+                 }, 500);
+            }
+
+            // Envio no chat do Cockpit
+            btnCockpitChatSend.addEventListener('click', enviarMensagemCockpitChat);
+            cockpitChatInput.addEventListener('keypress', (e) => {
+                 if (e.key === 'Enter') enviarMensagemCockpitChat();
+            });
+
+            function enviarMensagemCockpitChat() {
+                 const text = cockpitChatInput.value.trim();
+                 if (!text) return;
+
+                 const userMsg = document.createElement('div');
+                 userMsg.style.cssText = 'background:rgba(255,255,255,0.08); padding:8px; border-radius:6px; max-width:85%; align-self:flex-end; color:#fff;';
+                 userMsg.innerHTML = `<strong>Você:</strong> ${text}`;
+                 cockpitChatMessages.appendChild(userMsg);
+
+                 cockpitChatInput.value = '';
+                 cockpitChatMessages.scrollTop = cockpitChatMessages.scrollHeight;
+
+                 setTimeout(() => {
+                      const answer = processarPerguntaIA(text);
+                      const iaMsg = document.createElement('div');
+                      iaMsg.style.cssText = 'background:rgba(255,255,255,0.03); padding:8px; border-radius:6px; max-width:85%; border-left:2px solid #38bdf8; line-height:1.4;';
+                      iaMsg.innerHTML = `<strong>AssetCare AI:</strong> ${answer}`;
+                      cockpitChatMessages.appendChild(iaMsg);
+                      cockpitChatMessages.scrollTop = cockpitChatMessages.scrollHeight;
+                 }, 500);
+            }
+
+            // --- Lógica do EXPORTAR RELATÓRIO PDF ---
+            btnPdfRelatorio.addEventListener('click', () => {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+
+                // Título
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(20);
+                pdf.setTextColor(0, 40, 85);
+                pdf.text('RELATÓRIO EXECUTIVO DE SAÚDE DA PLANTA', 15, 20);
+
+                pdf.setFontSize(10);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setTextColor(100, 100, 100);
+                pdf.text(`Gerado em: ${new Date().toLocaleString('pt-BR')} | Unidade: ${routeName || 'BIOX CDE'} - ${routeUnidade || 'CDE'}`, 15, 26);
+
+                // Linha divisória
+                pdf.setLineWidth(0.5);
+                pdf.setDrawColor(0, 40, 85);
+                pdf.line(15, 30, 195, 30);
+
+                // Seção KPIs
+                pdf.setFontSize(13);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('Resumo de Cobertura e Riscos', 15, 40);
+
+                pdf.setFontSize(10);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setTextColor(50, 50, 50);
+
+                const totalAtivos = ativosInstaladosGlobal.length;
+                const totalCobertos = ativosInstaladosGlobal.filter(a => a.coberto === 1).length;
+                const totalDescobertos = totalAtivos - totalCobertos;
+                const saudePlantaVal = kpiSaude.textContent;
+                const riscoTotalVal = kpiRiscoAno.textContent;
+
+                pdf.text(`• Total de Ativos Físicos Levantados: ${totalAtivos}`, 18, 48);
+                pdf.text(`• Ativos Cobertos em Contratos Ativos: ${totalCobertos}`, 18, 54);
+                pdf.text(`• Ativos Descobertos (Expostos a Risco): ${totalDescobertos}`, 18, 60);
+                pdf.text(`• Índice Geral de Saúde da Planta (Ponderado): ${saudePlantaVal}`, 18, 66);
+                pdf.text(`• Estimativa de Custo de Risco de Parada Anual: ${riscoTotalVal}`, 18, 72);
+
+                // Tabela de Ativos
+                pdf.setFontSize(13);
+                pdf.setFont('helvetica', 'bold');
+                pdf.setTextColor(0, 40, 85);
+                pdf.text('Inventário Completo de Ativos da Unidade', 15, 86);
+
+                // Gerando cabeçalho de tabela autotable
+                const tableHeaders = [['ID', 'Ativo / Modelo', 'Grupo', 'Order Number', 'Criticidade', 'Redundante', 'Saúde (%)', 'Cobertura']];
+                const tableData = ativosInstaladosGlobal.map((a, idx) => [
+                     a.id_instalado || (idx + 1),
+                     `${a.fabricante} ${a.tipo}`,
+                     a.grupo,
+                     a.order_number || '—',
+                     a.criticidade,
+                     a.redundante === 1 ? 'Sim' : 'Não',
+                     `${a.saude_percent}%`,
+                     a.coberto === 1 ? `COBERTO (${a.contrato_cobertura || 'Ativo'})` : 'DESCOBERTO'
+                ]);
+
+                pdf.autoTable({
+                     head: tableHeaders,
+                     body: tableData,
+                     startY: 92,
+                     styles: { fontSize: 8, font: 'helvetica' },
+                     headStyles: { fillColor: [0, 40, 85], textColor: [255, 255, 255] },
+                     columnStyles: {
+                          7: { fontStyle: 'bold' }
+                     }
+                });
+
+                // Rodapé do PDF
+                const paginas = pdf.internal.getNumberOfPages();
+                for (let i = 1; i <= paginas; i++) {
+                     pdf.setPage(i);
+                     pdf.setFontSize(8);
+                     pdf.setTextColor(120, 120, 120);
+                     pdf.text('AssetCare IHtech - Cockpit de Gestão Operacional & Financeira de Ativos', 15, 287);
+                     pdf.text(`Página ${i} de ${paginas}`, 180, 287);
+                }
+
+                pdf.save(`AssetCare_Relatorio_Unidade_${routeName || 'Cliente'}.pdf`);
+            });
+
+            // --- Inicializar Ativos ---
+            await carregarAtivosInstalados();
+        });
+    </script>
+</body>
+</html>

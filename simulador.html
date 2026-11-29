@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'index.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Simulador</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <script>
+                    (function(){
+                        const uData = sessionStorage.getItem('assetcare_user');
+                        if (uData) {
+                            const u = JSON.parse(uData);
+                            document.currentScript.insertAdjacentHTML('beforebegin', `
+                                <span style="font-size: 14px; font-weight: 600; color: var(--text-dark); margin-right: 16px;">Olá, ${u.nome}</span>
+                                <a href="${u.nivel_acesso === 'Administrador' ? 'dashboard-admin.html' : 'dashboard-cliente.html'}" class="nav-link btn-primary" style="padding: 6px 16px; border-radius: 50px; color: white; display:flex; align-items:center; justify-content:center; text-decoration:none; margin-right: 8px;">Painel</a>
+                            `);
+                        }
+                    })();
+                </script>
+                <button class="btn btn-outline btn-sm" id="btn-logout" style="padding: 6px 16px; font-size:12px; cursor: pointer;">Sair</button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <!-- Content extracted from tab-simulator -->
+        <div class="page-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+                <h1 class="page-title">Simulador por Ativo</h1>
+                <p class="page-subtitle">Calculadora de custo e precificação unitária</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 15px; margin-top: 5px;">
+                <button id="btn-voltar-simulador" class="btn btn-outline btn-sm" style="border-radius: 20px; padding: 6px 16px; font-weight: 500; font-size: 13px;">← Voltar aos Contratos</button>
+                <span id="label-simulador-cliente" style="background: var(--bg-light); color: var(--primary-color); padding: 8px 16px; border-radius: 20px; font-weight: 600; font-size: 13px; border: 1px solid var(--border-color); display: inline-block;">
+                    Identificando Cliente...
+                </span>
+            </div>
+        </div>
+        
+        <div class="grid-2-col">
+            <!-- Formulário de Entrada -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 class="card-title">Parâmetros do Ativo</h2>
+                </div>
+                <form id="form-simulator" class="form-grid">
+                    <div class="form-group">
+                        <label>Ativo / TAG</label>
+                        <input type="text" id="sim-tag" class="form-control" placeholder="Ex: B-101" maxlength="16">
+                    </div>
+                    <div class="form-group" style="grid-column: span 2;">
+                        <label>Descrição do Ativo</label>
+                        <input type="text" id="sim-description" class="form-control" placeholder="Ex: Bomba de recalque principal para caldeira" maxlength="100">
+                    </div>
+                    <div class="form-group">
+                        <label>Tipo de Ativo</label>
+                        <select id="sim-type" class="form-control">
+                            <!-- Preenchido do DB -->
+                        </select>
+                    </div>
+                    <div class="form-group" id="group-fabricante">
+                        <label>Fabricante</label>
+                        <select id="sim-fabricante" class="form-control">
+                            <option value="" disabled selected>Selecione...</option>
+                        </select>
+                        <input type="text" id="sim-fabricante-custom" class="form-control" placeholder="Digite o fabricante..." style="display: none; margin-top: 8px;">
+                    </div>
+                    <div class="form-group" id="group-modelo">
+                        <label>Modelo</label>
+                        <select id="sim-modelo" class="form-control" disabled>
+                            <option value="" disabled selected>Selecione o fabricante primeiro...</option>
+                        </select>
+                        <input type="text" id="sim-modelo-custom" class="form-control" placeholder="Digite o modelo..." style="display: none; margin-top: 8px;">
+                    </div>
+                    <div class="form-group" id="group-valor-estimado">
+                        <label>Valor Estimado ($)</label>
+                        <input type="number" id="sim-valor-estimado" class="form-control" placeholder="Ex: 5000" min="0" step="0.01">
+                    </div>
+                    <div class="form-group">
+                        <label>Duração do Contrato (meses)</label>
+                        <input type="number" id="sim-duration" class="form-control" value="24" min="12" max="60">
+                    </div>
+                    <div class="form-group">
+                        <label>Categoria de Resposta (SLA)</label>
+                        <select id="sim-sla" class="form-control">
+                            <option value="NORMAL">Normal (72-120h)</option>
+                            <option value="PADRÃO">Padrão (24-48h)</option>
+                            <option value="PRIORITÁRIO" selected>Prioritário (8-12h)</option>
+                            <option value="CRÍTICO">Crítico (2-4h)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Modalidade</label>
+                        <select id="sim-modality" class="form-control">
+                            <option value="ESSENTIAL" selected>Essential</option>
+                            <option value="PLUS">Plus</option>
+                            <option value="PREMIUM">Premium</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Monitoramento Preditivo</label>
+                        <select id="sim-predictive" class="form-control">
+                            <option value="Não">Não</option>
+                            <option value="Sim">Sim</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="group-sensors" style="display: none;">
+                        <label>Custo Estimado Sensores ($)</label>
+                        <input type="number" id="sim-sensors-cost" class="form-control" value="0">
+                    </div>
+                    
+                    <div class="form-group divider"></div>
+                    
+                    <div class="form-group">
+                        <label>
+                            Margem de Risco (%) 
+                            <button type="button" class="btn-link text-primary" id="btn-open-matrix" style="margin-left:8px; font-size:12px;">Calcular Matriz</button>
+                        </label>
+                        <input type="number" id="sim-risk-margin" class="form-control" value="30" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label>Margem de Lucro Bruta (%)</label>
+                        <input type="number" id="sim-profit-margin" class="form-control" value="20" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label>Alíquota de Impostos (%)</label>
+                        <input type="number" id="sim-tax-rate" class="form-control" value="16.5" step="0.1">
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Resultados Financeiros -->
+            <div class="card result-card">
+                <div class="card-header">
+                    <h2 class="card-title text-white">Resultados da Precificação</h2>
+                </div>
+                <div class="result-body">
+                    <div class="result-row">
+                        <span>Custo Base Mensal:</span>
+                        <span id="res-base-cost" class="text-white">$ 0,00</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Fator de Prazo / Modalidade:</span>
+                        <span id="res-factors" class="text-white">0.00x / 0.00x</span>
+                    </div>
+                    <div class="result-row">
+                        <span>Custo c/ Risco:</span>
+                        <span id="res-risk-cost" class="text-white">$ 0,00</span>
+                    </div>
+                    <div class="divider bg-white-20"></div>
+                    <div class="highlight-box">
+                        <span class="highlight-label">Mensalidade Bruta (Cliente)</span>
+                        <strong class="highlight-value" id="res-final-monthly">$ 0,00</strong>
+                    </div>
+                    <div class="highlight-box mt-3" style="background: rgba(255,153,0,0.1); border-color: rgba(255,153,0,0.3);">
+                        <span class="highlight-label text-warning">Custo Líquido de On-Boarding</span>
+                        <strong class="highlight-value text-warning" id="res-onboarding">$ 0,00</strong>
+                    </div>
+                    
+                    <button class="btn btn-warning w-100 mt-4" id="btn-save-asset" style="font-weight:600; opacity:0.5; cursor:not-allowed;" disabled>Adicionar ao Contrato</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- --- START OF INJECTED SUMMARY --- -->
+        <div style="margin-top: 50px; padding-top: 30px; border-top: 1px solid var(--border-color);">
+            <div class="page-header" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <div style="display: flex; align-items: baseline; gap: 15px;">
+                        <h2 style="font-size: 22px; color: var(--text-dark); margin: 0;">Resumo da Simulação Atual</h2>
+                        <span id="contrato-duracao-badge-resumo" style="background-color: var(--primary-color); color: white; padding: 4px 12px; border-radius: 50px; font-size: 12px; font-weight: 700; display: none;">Duração: -- meses</span>
+                    </div>
+                    <p class="page-subtitle" id="contrato-codigo">Consolidação de ativos do contrato em escopo</p>
+                </div>
+            </div>
+
+            <!-- Indicadores Globais -->
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-label">Ativos no Contrato</span>
+                    <strong class="kpi-value" id="kpi-ativos-resumo">0</strong>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Receita Mensal Total</span>
+                    <strong class="kpi-value" id="kpi-receita-resumo">$ 0,00</strong>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Total On-Boarding</span>
+                    <strong class="kpi-value" id="kpi-onboarding-resumo">$ 0,00</strong>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">Status</span>
+                    <strong class="kpi-value" id="kpi-status-resumo" style="color: #3B82F6;">Em Simulação</strong>
+                </div>
+            </div>
+
+            <!-- Tabela de Ativos -->
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h2 class="card-title">Portfólio de Ativos</h2>
+                </div>
+                <div class="table-responsive">
+                    <table class="data-table" id="table-assets-resumo">
+                        <thead>
+                            <tr>
+                                <th>TAG</th>
+                                <th>Tipo de Ativo</th>
+                                <th>Modalidade</th>
+                                <th>Categoria Resposta</th>
+                                <th>Preditivo</th>
+                                <th class="col-valor-estimado" style="display: none;">Valor Estimado</th>
+                                <th>On-Boarding</th>
+                                <th>Mensalidade Bruta</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-ativos-resumo">
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4" id="msg-vazio-resumo">
+                                    Nenhum contrato em simulação. Adicione um ativo acima para começar.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Botão Guardar Contrato -->
+            <div style="display: flex; justify-content: flex-end; margin-top: 24px; margin-bottom: 32px; gap: 12px;">
+                <button class="btn btn-primary" id="btn-executar-contrato-resumo" disabled style="opacity:0.5; cursor:not-allowed;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:6px;">
+                        <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                    </svg>
+                    Guardar Contrato
+                </button>
+            </div>
+        </div>
+        <!-- --- END OF INJECTED SUMMARY --- -->
+
+    </main>
+
+    <!-- Modal Matriz de Risco -->
+    <div class="modal" id="modal-matrix">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Matriz de Risco do Ativo</h2>
+                <button class="modal-close" id="btn-close-matrix">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p class="text-muted mb-4">Avalie os 7 critérios com notas de 1 (Baixo Risco) a 5 (Alto Risco).</p>
+                <div class="matrix-grid" id="matrix-form">
+                    <!-- Preenchido via JS -->
+                </div>
+                <div class="matrix-result">
+                    <div>
+                        <span style="font-size: 14px; color: var(--text-muted); display:block;">Score Total</span>
+                        <strong style="font-size: 24px; color: var(--primary-color);" id="matrix-score-display">0.0</strong>
+                    </div>
+                    <div style="text-align: right;">
+                        <span style="font-size: 14px; color: var(--text-muted); display:block;">Margem Recomendada</span>
+                        <strong style="font-size: 24px; color: var(--accent-color);" id="matrix-margin-display">0%</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" id="btn-cancel-matrix">Cancelar</button>
+                <button class="btn btn-primary" id="btn-apply-matrix">Aplicar Margem</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/calculator.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script>
+        window.carregarResumoContrato = async () => {
+            const formatCurrency = (v) => '$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const idContrato = sessionStorage.getItem('id_contrato_ativo');
+            const tbody      = document.getElementById('tbody-ativos-resumo');
+            const msgVazio   = document.getElementById('msg-vazio-resumo');
+
+            const btnExec = document.getElementById('btn-executar-contrato-resumo');
+            if (btnExec) {
+                btnExec.disabled = true;
+                btnExec.style.opacity = '0.5';
+                btnExec.style.cursor = 'not-allowed';
+            }
+
+            if (!idContrato) {
+                if (msgVazio) msgVazio.textContent = 'Nenhum contrato em simulação. Adicione um ativo acima para começar.';
+                const stEle = document.getElementById('kpi-status-resumo');
+                if (stEle) { stEle.textContent = '-'; stEle.style.color = '#3B82F6'; }
+                return;
+            }
+
+            try {
+                const resp = await fetch(`/api/ativos-contrato?id_contrato=${idContrato}`);
+                if (!resp.ok) throw new Error();
+                const ativos = await resp.json();
+
+                const btnExec = document.getElementById('btn-executar-contrato-resumo');
+                if (btnExec) {
+                    btnExec.disabled = (ativos.length === 0);
+                    if (ativos.length === 0) {
+                        btnExec.style.opacity = '0.5';
+                        btnExec.style.cursor = 'not-allowed';
+                    } else {
+                        btnExec.style.opacity = '1';
+                        btnExec.style.cursor = 'pointer';
+                    }
+                }
+
+                if (tbody) tbody.innerHTML = '';
+
+                if (ativos.length === 0) {
+                    if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Nenhum ativo adicionado ao contrato ainda.</td></tr>';
+                    document.getElementById('kpi-ativos-resumo').textContent = '0';
+                    document.getElementById('kpi-receita-resumo').textContent = '$ 0,00';
+                    document.getElementById('kpi-onboarding-resumo').textContent = '$ 0,00';
+                } else {
+                    let totalMensal = 0, totalOnboarding = 0;
+                    ativos.forEach(a => {
+                        totalMensal    += a.mensalidade_bruta || 0;
+                        totalOnboarding += a.onboarding || 0;
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td><strong>${a.tag}</strong></td>
+                            <td>${a.tipo_ativo}</td>
+                            <td><span style="display:inline-block;padding:3px 10px;border-radius:10px;font-size:11px;font-weight:700;background:#e0f2fe;color:#0369a1;">${a.modalidade}</span></td>
+                            <td>${a.sla}</td>
+                            <td>${a.preditivo}</td>
+                            <td class="col-valor-estimado" style="display: none; font-weight: 500;">${a.valor_estimado ? formatCurrency(a.valor_estimado) : '—'}</td>
+                            <td style="color:#F59E0B;font-weight:500;">${formatCurrency(a.onboarding)}</td>
+                            <td style="color:var(--primary-color);font-weight:700; display:flex; justify-content:space-between; align-items:center;">
+                                <span>${formatCurrency(a.mensalidade_bruta)}</span>
+                                <button onclick="removerAtivo(${a.id_ativo})" class="btn-remove-ativo" title="Remover Ativo de Simulação" style="background:#ef4444; color:white; border:none; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:bold; cursor:pointer; font-size:14px; line-height:1;">-</button>
+                            </td>
+                        `;
+                        if (tbody) tbody.appendChild(tr);
+                    });
+
+                    const trTotal = document.createElement('tr');
+                    trTotal.style.backgroundColor = '#f8fafc';
+                    trTotal.innerHTML = `
+                        <td colspan="5" style="text-align:right; font-weight:700; font-size:13px; color:var(--text-dark);">VALOR TOTAL</td>
+                        <td class="col-valor-estimado" style="display: none;"></td>
+                        <td style="color:#F59E0B;font-weight:700; font-size:14px;">${formatCurrency(totalOnboarding)}</td>
+                        <td style="color:var(--primary-color);font-weight:700; font-size:14px;">${formatCurrency(totalMensal)}</td>
+                    `;
+                    if (tbody) tbody.appendChild(trTotal);
+
+                    // Exibir coluna de Valor Estimado apenas se for Administrador
+                    const uGlobal = JSON.parse(sessionStorage.getItem('assetcare_user') || '{}');
+                    if (uGlobal.nivel_acesso === 'Administrador') {
+                        document.querySelectorAll('.col-valor-estimado').forEach(el => el.style.display = 'table-cell');
+                    }
+
+                    document.getElementById('kpi-ativos-resumo').textContent    = ativos.length;
+                    document.getElementById('kpi-receita-resumo').textContent    = formatCurrency(totalMensal);
+                    document.getElementById('kpi-onboarding-resumo').textContent = formatCurrency(totalOnboarding);
+                }
+
+                // ADMIN URL FIX PARA STATUS DO CONTRATO
+                try {
+                    const uGlobal = JSON.parse(sessionStorage.getItem('assetcare_user') || '{}');
+                    let fetchContractUrl = '/api/contratos';
+                    if (uGlobal.nivel_acesso !== 'Administrador') {
+                        fetchContractUrl += `?id_cliente=${uGlobal.id_cliente}`;
+                    }
+
+                    const cResp = await fetch(fetchContractUrl);
+                    if (cResp.ok) {
+                        const contratosList = await cResp.json();
+                        const contratoInfo = contratosList.find(c => String(c.id_contrato) === String(idContrato));
+                        
+                        if (contratoInfo) {
+                            document.getElementById('contrato-codigo').textContent = contratoInfo.codigo_contrato;
+                            const bRes = document.getElementById('contrato-duracao-badge-resumo');
+                            if (bRes) {
+                                bRes.textContent = `Duração: ${contratoInfo.duracao_meses || 24} meses`;
+                                bRes.style.display = 'inline-block';
+                            }
+                            const stEle = document.getElementById('kpi-status-resumo');
+                            if (stEle) {
+                                if (ativos.length === 0) {
+                                    stEle.textContent = '-';
+                                    stEle.style.color = '#3B82F6';
+                                } else {
+                                    stEle.textContent = contratoInfo.status;
+                                    if (contratoInfo.status === 'Em Simulação') stEle.style.color = '#3B82F6';
+                                    if (contratoInfo.status === 'Solicitado') stEle.style.color = '#F59E0B';
+                                    if (contratoInfo.status === 'Ativo') stEle.style.color = '#10B981';
+                                }
+                            }
+
+                            // --- MODO SOMENTE LEITURA se nao estiver em simulação ---
+                            if (contratoInfo.status !== 'Em Simulação') {
+                                const btnExecutar = document.getElementById('btn-executar-contrato-resumo');
+                                if (btnExecutar) btnExecutar.style.display = 'none';
+                                const btnRemoverAtivos = document.querySelectorAll('.btn-remove-ativo');
+                                btnRemoverAtivos.forEach(btn => btn.style.display = 'none');
+                            }
+                        }
+                    }
+                } catch(_) {}
+
+            } catch (e) {
+                if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#ef4444;padding:30px;">Erro ao carregar ativos. Verifique se o servidor está rodando.</td></tr>';
+            }
+        };
+
+        window.removerAtivo = async (id_ativo) => {
+            if (!confirm('Deseja realmente remover este ativo da simulação?')) return;
+            try {
+                const resp = await fetch(`/api/ativos-contrato/${id_ativo}`, { method: 'DELETE' });
+                if (resp.ok) {
+                    window.carregarResumoContrato();
+                } else {
+                    alert('Erro ao remover ativo.');
+                }
+            } catch (e) {
+                alert('Erro de conexão ao remover ativo.');
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            window.carregarResumoContrato();
+            
+            const btnExecutar = document.getElementById('btn-executar-contrato-resumo');
+            if (btnExecutar) {
+                btnExecutar.addEventListener('click', async () => {
+                    const idC = sessionStorage.getItem('id_contrato_ativo');
+                    if (!idC) return;
+                    
+                    alert('Contrato guardado com sucesso na área de simulações!');
+                    sessionStorage.removeItem('id_contrato_ativo'); // Libera a roleta
+                    
+                    const uGlobal = JSON.parse(sessionStorage.getItem('assetcare_user') || '{}');
+                    let backUrl = uGlobal.nivel_acesso === 'Administrador' ? 'detalhes_cliente_admin.html' : 'contratos.html';
+                    if (uGlobal.nivel_acesso === 'Administrador') {
+                        const targetId = sessionStorage.getItem('admin_target_id');
+                        const targetNome = sessionStorage.getItem('admin_target_nome');
+                        if (targetId) backUrl += `?id_cliente=${targetId}&nome=${encodeURIComponent(targetNome || '')}`;
+                    }
+                    window.location.href = backUrl; // Redireciona
+                });
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script>
+        if (window.location.protocol === 'file:') {
+            const pageName = window.location.pathname.split('/').pop().split('\\').pop() || 'index.html';
+            window.location.href = 'http://localhost:3000/' + pageName + window.location.search + window.location.hash;
+        }
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AssetCare - Cadastro de Cliente</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="container navbar-content">
+            <div class="logo">
+                <a href="home.html" style="text-decoration: none; display: flex; align-items: center;">
+                    <img src="assets/img/logo_ihtech.svg" alt="IHTECH Logo" class="brand-logo" style="height: 38px; width: auto;">
+                </a>
+            </div>
+            <nav class="nav-links">
+                <a href="home.html" class="nav-link">Página Inicial</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="container main-content">
+        <div class="auth-container">
+            <!-- Formulário de Cadastro -->
+            <div class="card auth-card" id="card-register">
+                <div class="card-header text-center">
+                    <h2 class="card-title">Cadastro de Cliente</h2>
+                    <p class="text-muted" style="font-size:14px;">Crie sua conta para acessar o AssetCare</p>
+                </div>
+                <div class="p-4">
+                    <form id="form-register">
+                        <div class="form-group mb-3">
+                            <label>Nome da Empresa</label>
+                            <select id="reg-company-select" class="form-control" required style="margin-bottom: 8px;">
+                                <option value="" disabled selected>Carregando empresas...</option>
+                            </select>
+                            <input type="text" id="reg-company-new" class="form-control" placeholder="Digite o nome da nova empresa" style="display: none;">
+                            <input type="hidden" id="reg-company">
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>CNPJ</label>
+                            <input type="text" id="reg-cnpj" class="form-control" placeholder="00.000.000/0000-00" required>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Atividade</label>
+                            <select id="reg-activity" class="form-control" required>
+                                <option value="" disabled selected>Selecione um Setor</option>
+                                <option value="Energia">Energia</option>
+                                <option value="Construção">Construção</option>
+                                <option value="Engenharia">Engenharia</option>
+                                <option value="Alimentos e Bebidas">Alimentos e Bebidas</option>
+                                <option value="Siderurgia">Siderurgia</option>
+                                <option value="Açúcar e Alcool">Açúcar e Alcool</option>
+                                <option value="Biodiesel">Biodiesel</option>
+                                <option value="Automobilistica">Automobilistica</option>
+                            </select>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Unidade / Filial</label>
+                            <input type="text" id="reg-unity" class="form-control" placeholder="Ex: Matriz SP ou Unidade 02" required>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>País</label>
+                            <select id="reg-country" class="form-control" required>
+                                <option value="" disabled selected>Selecione um País</option>
+                                <option value="Brasil">Brasil</option>
+                                <option value="Paraguai">Paraguai</option>
+                            </select>
+                        </div>
+                        <!-- Container para Estado e Cidade dinâmicos via JS -->
+                        <div class="grid-2-col" style="gap: 15px; margin-bottom: 1rem;">
+                            <div class="form-group mb-0">
+                                <label>Estado / Departamento</label>
+                                <select id="reg-state" class="form-control" required disabled>
+                                    <option value="" disabled selected>Aguardando País...</option>
+                                </select>
+                            </div>
+                            <div class="form-group mb-0">
+                                <label>Cidade</label>
+                                <select id="reg-city" class="form-control" required disabled>
+                                    <option value="" disabled selected>Aguardando Estado...</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Nome do Contato</label>
+                            <input type="text" id="reg-name" class="form-control" placeholder="Seu nome completo" required>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>E-mail Corporativo</label>
+                            <input type="email" id="reg-email" class="form-control" placeholder="nome@empresa.com.br" required>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label>Telefone</label>
+                            <input type="tel" id="reg-phone" class="form-control" placeholder="(00) 00000-0000" required>
+                        </div>
+                        <div class="form-group mb-4">
+                            <label>Senha</label>
+                            <input type="password" id="reg-password" class="form-control" 
+                                minlength="8" 
+                                pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}"
+                                title="A senha deve conter no mínimo 8 caracteres, com pelo menos uma letra maiúscula, um número e um caractere especial."
+                                required>
+                        </div>
+                        <button type="submit" class="btn btn-warning w-100">Criar Conta</button>
+                        <div class="text-center mt-4">
+                            <p class="text-muted" style="font-size:14px;">Já possui conta? 
+                                <a href="login.html" class="text-primary" style="text-decoration:none; font-weight:600;">Fazer Login</a>
+                            </p>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="assets/js/db.js"></script>
+    <script src="assets/js/calculator.js"></script>
+    <script src="assets/js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const selectCompany = document.getElementById('reg-company-select');
+            const inputNewCompany = document.getElementById('reg-company-new');
+            const inputFinal = document.getElementById('reg-company');
+
+            try {
+                const res = await fetch('/api/clientes');
+                if (res.ok) {
+                    const clientes = await res.json();
+                    
+                    // Extrai nomes unicos e remove strings nulas/vazias
+                    const nomesUnicos = [...new Set(clientes.map(c => c.nome_empresa).filter(n => n && n.trim() !== ''))];
+                    
+                    // Ordenacao alfabetica
+                    nomesUnicos.sort((a, b) => a.localeCompare(b, 'pt-BR'));
+                    
+                    selectCompany.innerHTML = '<option value="" disabled selected>Selecione a Empresa Mãe</option>';
+                    
+                    nomesUnicos.forEach(nome => {
+                        const opt = document.createElement('option');
+                        opt.value = nome;
+                        opt.textContent = nome;
+                        selectCompany.appendChild(opt);
+                    });
+                    
+                    selectCompany.innerHTML += '<option value="NEW" style="font-weight: bold; color: var(--primary-color);">➕ Novo Cliente</option>';
+                }
+            } catch (e) {
+                console.error("Erro ao carregar clientes", e);
+                selectCompany.innerHTML = '<option value="NEW">➕ Novo Cliente</option>';
+            }
+
+            selectCompany.addEventListener('change', (e) => {
+                if (e.target.value === 'NEW') {
+                    inputNewCompany.style.display = 'block';
+                    inputNewCompany.required = true;
+                    inputFinal.value = inputNewCompany.value;
+                } else {
+                    inputNewCompany.style.display = 'none';
+                    inputNewCompany.required = false;
+                    inputFinal.value = e.target.value;
+                }
+            });
+
+            inputNewCompany.addEventListener('input', (e) => {
+                inputFinal.value = e.target.value;
+            });
+        });
+    </script>
+</body>
+</html>
