@@ -245,7 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
             "Caaguazú": ["Coronel Oviedo", "Caaguazú"],
             "Caazapá": ["Caazapá"],
             "Canindeyú": ["Salto del Guairá"],
-            "Central": ["San Lorenzo", "Luque", "Capiatá", "Fernando de la Mora", "Lambaré"],
+            "Central": ["San Lorenzo", "Luque", "Capiatá", "Fernando de la Mora", "Lambaré", "Limpio"],
             "Concepción": ["Concepción"],
             "Cordillera": ["Caacupé"],
             "Guairá": ["Villarrica"],
