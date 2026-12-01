@@ -17,6 +17,7 @@
     <script src="assets/js/jspdf.umd.min.js"></script>
     <script src="assets/js/jspdf.plugin.autotable.min.js"></script>
     <script src="assets/js/app.js"></script>
+    <script src="assets/js/contratos-aprovacao.js"></script>
     <style>
         .table-responsive { width: 100%; overflow-x: auto; margin-top: 20px; }
         .table-contracts {
@@ -83,8 +84,9 @@
                     <p class="cliente-header" id="cliente-label">Carregando...</p>
                     <h2 style="font-size: 24px; color: var(--text-dark);">Contratos</h2>
                 </div>
-                <div id="header-actions" style="display: flex; gap: 10px;">
+                <div id="header-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
                     <a href="clientes.html" class="btn btn-outline btn-sm" id="btn-voltar-admin">Voltar</a>
+                    <button class="btn btn-outline btn-sm" id="btn-smtp-contratos" onclick="window.abrirModalSmtpContratos()" style="display:none;" title="Configuração SMTP exclusiva de Contratos">⚙ Config. SMTP Contratos</button>
                     <button class="btn btn-primary btn-sm" id="btn-novo-contrato">Criar Contrato</button>
                 </div>
             </div>
@@ -232,6 +234,10 @@
             if (btnVoltarAdmin && user.nivel_acesso !== 'Administrador') {
                 btnVoltarAdmin.style.display = 'none'; // Cliente sem acesso a listagem global
             }
+            const btnSmtpContratos = document.getElementById('btn-smtp-contratos');
+            if (btnSmtpContratos && user.nivel_acesso === 'Administrador') {
+                btnSmtpContratos.style.display = 'inline-flex';
+            }
 
             // --- Logout ---
             if (btnLogout) {
@@ -249,8 +255,10 @@
             const badgeClass = (status) => {
                 if (status === 'Em Simulação') return 'badge-simulacao';
                 if (status === 'Solicitado')   return 'badge-solicitado';
+                if (status === 'Aprovado')     return 'badge-aprovado';
                 if (status === 'Ativo')        return 'badge-ativo';
                 if (status === 'Negado')       return 'badge-negado';
+                if (status === 'Cancelado')    return 'badge-cancelado';
                 return 'badge-simulacao';
             };
 
@@ -264,44 +272,69 @@
                 table.style.display = 'table';
 
                 if (contratos.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 30px;">Nenhum contrato encontrado. Clique em "Novo Contrato" para começar.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">Nenhum contrato encontrado. Clique em "Novo Contrato" para começar.</td></tr>';
                     return;
                 }
 
                 contratos.forEach(c => {
+                    window.registrarContratoNoCache(c);
+                    const temRev = c.revisao_atual !== null && c.revisao_atual !== undefined && Number(c.revisao_atual) >= 0;
+                    const codRevAtual = temRev ? `REV${String(c.revisao_atual).padStart(2, '0')}` : '';
+                    const totalAcoes = Number(c.total_acoes || 0);
+                    const isSimulacaoOuNegado = String(c.status).toLowerCase() === 'em simulação' || (String(c.status).toLowerCase() === 'negado' && user.nivel_acesso === 'Administrador');
+                    const isCancelado = String(c.status).toLowerCase() === 'cancelado';
+
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <td style="font-weight: 600; color: var(--primary-color); font-size: 13px;">${c.codigo_contrato}</td>
+                        <td style="font-weight: 600; color: var(--primary-color); font-size: 13px;">
+                            <div>${c.codigo_contrato}${codRevAtual ? `<span class="badge-rev-chip">${codRevAtual}</span>` : ''}</div>
+                            <button type="button" class="btn-toggle-hist" onclick="window.toggleHistoricoContrato(${c.id_contrato})">
+                                📋 Rastreio (${totalAcoes})
+                            </button>
+                        </td>
                         <td>${formatDate(c.data_inicio)}</td>
                         <td>${formatDate(c.data_renovacao)}</td>
                         <td style="text-align:center;">${c.numero_ativos}</td>
                         <td style="font-weight: 500;">${formatCurrency(c.valor_mensal)}</td>
-                        <td><span class="badge-status ${badgeClass(c.status)}" ${c.status === 'Negado' && c.motivo_recusa ? `title="Motivo: ${c.motivo_recusa}" style="cursor:help;"` : ''}>${c.status}</span></td>
-                        <td style="text-align:center; display:flex; gap:8px; justify-content:center;">
+                        <td><span class="badge-status ${badgeClass(c.status)}" ${c.motivo_recusa ? `title="Última observação: ${c.motivo_recusa}" style="cursor:help;"` : ''}>${c.status}</span></td>
+                        <td style="text-align:center; display:flex; gap:8px; justify-content:center; align-items:center;">
                             <button onclick="abrirGeradorContrato(${c.id_contrato})" title="Editar / Emitir Minuta no Gerador" style="background:none; border:none; cursor:pointer;" class="btn-acao">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
                             </button>
-                            ${(String(c.status).toLowerCase() === 'em simulação' || (String(c.status).toLowerCase() === 'negado' && user.nivel_acesso === 'Administrador')) ? `
+                            ${(isSimulacaoOuNegado && !isCancelado) ? `
                                 <button onclick="executarContrato(${c.id_contrato})" title="Solicitar Aprovação ao Cliente" style="background:none; border:none; cursor:pointer;" class="btn-acao">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#065f46" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                 </button>
-                                <button onclick="abrirSimulador(${c.id_contrato})" title="${String(c.status).toLowerCase() === 'negado' ? 'Editar e Reenviar' : 'Editar Simulação'}" style="background:none; border:none; cursor:pointer;" class="btn-acao">
+                                <button onclick="abrirSimulador(${c.id_contrato})" title="${temRev ? 'Ajustar Simulação para Próxima Revisão' : 'Editar Simulação'}" style="background:none; border:none; cursor:pointer;" class="btn-acao">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                 </button>
                             ` : `
                                 <button onclick="abrirResumo(${c.id_contrato})" title="Visualizar Contrato" style="background:none; border:none; cursor:pointer;" class="btn-acao">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                                 </button>
-                                <button onclick="window.baixarContratoPdf(${c.id_contrato})" title="Baixar Contrato em PDF" style="background:none; border:none; cursor:pointer;" class="btn-acao">
+                                <button onclick="window.baixarContratoPdf(${c.id_contrato}, '${codRevAtual}')" title="Baixar Contrato em PDF" style="background:none; border:none; cursor:pointer;" class="btn-acao">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                                 </button>
                             `}
-                            <button onclick="apagarContrato(${c.id_contrato})" title="Apagar Contrato" style="background:none; border:none; cursor:pointer;" class="btn-acao">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                            </button>
+                            ${(user.nivel_acesso === 'Administrador' && !isCancelado) ? `
+                                <button onclick="apagarContrato(${c.id_contrato})" title="Arquivar / Cancelar Contrato (preserva histórico)" style="background:none; border:none; cursor:pointer;" class="btn-acao">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+                                </button>
+                            ` : ''}
                         </td>
                     `;
                     tbody.appendChild(tr);
+
+                    const trHist = document.createElement('tr');
+                    trHist.id = `hist-row-${c.id_contrato}`;
+                    trHist.className = 'tr-historico-contrato';
+                    trHist.style.display = 'none';
+                    trHist.innerHTML = `<td colspan="7"><div class="historico-box" id="hist-box-${c.id_contrato}"></div></td>`;
+                    tbody.appendChild(trHist);
+
+                    if (totalAcoes > 0) {
+                        window.toggleHistoricoContrato(c.id_contrato);
+                    }
                 });
 
             } catch (error) {
@@ -334,33 +367,11 @@
             };
 
             window.apagarContrato = async (id_contrato) => {
-                if (!confirm('Deseja realmente apagar este contrato e todos os seus ativos?')) return;
-                try {
-                    const resp = await fetch(`/api/contratos/${id_contrato}`, { method: 'DELETE' });
-                    if (resp.ok) {
-                        alert('Contrato apagado!');
-                        window.location.reload();
-                    } else {
-                        alert('Erro ao apagar contrato.');
-                    }
-                } catch (e) { alert('Erro de conexão ao apagar contrato.'); }
+                await window.cancelarContratoAdmin(id_contrato);
             };
 
             window.executarContrato = async (id_contrato) => {
-                if (!confirm('Deseja solicitar este contrato?')) return;
-                try {
-                    const resp = await fetch(`/api/contratos/${id_contrato}`, {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ status: 'Solicitado' })
-                    });
-                    if (resp.ok) {
-                        alert('Contrato solicitado com sucesso!');
-                        window.location.reload();
-                    } else {
-                        alert('Erro ao solicitar contrato.');
-                    }
-                } catch (e) { alert('Erro de conexão.'); }
+                window.abrirModalSolicitarAprovacao(id_contrato);
             };
 
         });

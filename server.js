@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const multer = require('multer');
 const nodemailer = require('nodemailer');
 const QRCode = require('qrcode');
@@ -40,7 +41,7 @@ app.use((req, res, next) => {
     next();
 });
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '15mb' }));
 app.use(express.static(__dirname));
 
 
@@ -121,7 +122,55 @@ const db = createDatabase((err) => {
                     db.run("ALTER TABLE CONTRATOS ADD COLUMN dia_venc INTEGER DEFAULT 10", () => {});
                     db.run("ALTER TABLE CONTRATOS ADD COLUMN prazo_analise INTEGER DEFAULT 5", () => {});
                     db.run("ALTER TABLE CONTRATOS ADD COLUMN dados_json TEXT", () => {});
+                    db.run("ALTER TABLE CONTRATOS ADD COLUMN revisao_atual INTEGER DEFAULT -1", () => {});
                 }
+            });
+
+            // Tabela CONTRATO_REVISOES (snapshots imutáveis REV00, REV01...)
+            db.run(`
+                CREATE TABLE IF NOT EXISTS CONTRATO_REVISOES (
+                    id_revisao INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id_contrato INTEGER NOT NULL,
+                    codigo_revisao TEXT NOT NULL,
+                    numero_revisao INTEGER NOT NULL,
+                    token_acesso TEXT UNIQUE NOT NULL,
+                    status_revisao TEXT DEFAULT 'Enviado',
+                    email_destinatario TEXT,
+                    mensagem_envio TEXT,
+                    solicitado_por TEXT,
+                    data_solicitacao TEXT,
+                    pdf_url TEXT,
+                    snapshot_json TEXT,
+                    modo_envio TEXT DEFAULT 'SIMULADO',
+                    email_html_url TEXT,
+                    FOREIGN KEY (id_contrato) REFERENCES CONTRATOS(id_contrato)
+                )
+            `, (err) => {
+                if (err) console.error("Erro ao criar CONTRATO_REVISOES:", err.message);
+                else console.log("Tabela CONTRATO_REVISOES pronta.");
+            });
+
+            // Tabela CONTRATO_HISTORICO_ACOES (rastreio imutável de todas as ações)
+            db.run(`
+                CREATE TABLE IF NOT EXISTS CONTRATO_HISTORICO_ACOES (
+                    id_acao INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id_contrato INTEGER NOT NULL,
+                    id_revisao INTEGER,
+                    codigo_revisao TEXT,
+                    tipo_acao TEXT NOT NULL,
+                    realizado_por TEXT,
+                    cargo_documento TEXT,
+                    observacoes TEXT,
+                    assinatura_base64 TEXT,
+                    arquivo_assinado_url TEXT,
+                    ip_origem TEXT,
+                    data_hora TEXT NOT NULL,
+                    FOREIGN KEY (id_contrato) REFERENCES CONTRATOS(id_contrato),
+                    FOREIGN KEY (id_revisao) REFERENCES CONTRATO_REVISOES(id_revisao)
+                )
+            `, (err) => {
+                if (err) console.error("Erro ao criar CONTRATO_HISTORICO_ACOES:", err.message);
+                else console.log("Tabela CONTRATO_HISTORICO_ACOES pronta.");
             });
 
             // Tabela ATIVOS_CONTRATO
@@ -671,7 +720,18 @@ function inicializarConfiguracoesPadrao() {
         ['smtp_user', '', 'Usuário SMTP'],
         ['smtp_pass', '', 'Senha SMTP'],
         ['email_teste_redirecionamento', '', 'Se preenchido, redireciona todos os e-mails para este endereço em testes reais'],
-        ['whatsapp_central_atendimento', '595991950411', 'Número WhatsApp da Central de Atendimento IHTECH AssetCare (+595991950411)']
+        ['whatsapp_central_atendimento', '595991950411', 'Número WhatsApp da Central de Atendimento IHTECH AssetCare (+595991950411)'],
+        // Configurações SMTP exclusivas de Contratos
+        ['contratos_modo_simulado', '1', 'Modo Simulado exclusivo de Contratos (1 = grava HTML sem enviar SMTP real)'],
+        ['contratos_remetente_nome', 'AssetCare Contratos', 'Nome do remetente nos e-mails de aprovação de contrato'],
+        ['contratos_remetente_email', '', 'E-mail remetente para envio de contratos'],
+        ['contratos_smtp_host', '', 'Servidor SMTP exclusivo de Contratos'],
+        ['contratos_smtp_port', '587', 'Porta SMTP exclusiva de Contratos (587 ou 465)'],
+        ['contratos_smtp_secure', '0', 'Usar SSL/TLS em Contratos (1 = SSL/465, 0 = STARTTLS)'],
+        ['contratos_smtp_user', '', 'Usuário SMTP exclusivo de Contratos'],
+        ['contratos_smtp_pass', '', 'Senha / App Password SMTP exclusiva de Contratos'],
+        ['contratos_email_redirecionamento', '', 'Redirecionar todos os e-mails de contratos para este endereço em testes'],
+        ['contratos_url_base', '', 'URL base pública para links de aprovação (ex: https://assetcare.seudominio.com). Se vazio, usa a origem da requisição.']
     ];
 
     padroes.forEach(([chave, valor, desc]) => {
@@ -1230,6 +1290,111 @@ app.post('/api/contratos', (req, res) => {
     });
 });
 
+// ─── Configuração SMTP Exclusiva de Contratos ───────────────────────────────
+
+const CONTRATOS_SMTP_KEYS = [
+    'contratos_modo_simulado',
+    'contratos_remetente_nome',
+    'contratos_remetente_email',
+    'contratos_smtp_host',
+    'contratos_smtp_port',
+    'contratos_smtp_secure',
+    'contratos_smtp_user',
+    'contratos_smtp_pass',
+    'contratos_email_redirecionamento',
+    'contratos_url_base'
+];
+
+function carregarConfigSmtpContratos() {
+    return new Promise((resolve, reject) => {
+        const placeholders = CONTRATOS_SMTP_KEYS.map(() => '?').join(',');
+        db.all(
+            `SELECT chave, valor FROM CONFIGURACOES_SISTEMA WHERE chave IN (${placeholders})`,
+            CONTRATOS_SMTP_KEYS,
+            (err, rows) => {
+                if (err) return reject(err);
+                const cfg = {};
+                CONTRATOS_SMTP_KEYS.forEach(k => { cfg[k] = ''; });
+                (rows || []).forEach(r => { cfg[r.chave] = r.valor; });
+                resolve(cfg);
+            }
+        );
+    });
+}
+
+app.get('/api/contratos/config-smtp', async (req, res) => {
+    try {
+        const cfg = await carregarConfigSmtpContratos();
+        res.json(cfg);
+    } catch (err) {
+        res.status(500).json({ error: 'Erro ao carregar configurações SMTP de contratos: ' + err.message });
+    }
+});
+
+app.put('/api/contratos/config-smtp', (req, res) => {
+    const body = req.body || {};
+    const keys = CONTRATOS_SMTP_KEYS.filter(k => Object.prototype.hasOwnProperty.call(body, k));
+    if (keys.length === 0) return res.json({ message: 'Nenhuma alteração enviada.' });
+
+    let pendentes = keys.length;
+    keys.forEach(k => {
+        db.run(
+            `INSERT INTO CONFIGURACOES_SISTEMA (chave, valor) VALUES (?, ?)
+             ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor`,
+            [k, String(body[k] ?? '')],
+            () => {
+                pendentes--;
+                if (pendentes === 0) {
+                    res.json({ message: 'Configurações SMTP de Contratos salvas com sucesso!' });
+                }
+            }
+        );
+    });
+});
+
+app.post('/api/contratos/config-smtp/testar', async (req, res) => {
+    try {
+        const cfg = await carregarConfigSmtpContratos();
+        const host = req.body.contratos_smtp_host || cfg.contratos_smtp_host;
+        const port = req.body.contratos_smtp_port || cfg.contratos_smtp_port || 587;
+        const secure = req.body.contratos_smtp_secure ?? cfg.contratos_smtp_secure;
+        const user = req.body.contratos_smtp_user || cfg.contratos_smtp_user;
+        const pass = req.body.contratos_smtp_pass || cfg.contratos_smtp_pass;
+        const remetenteNome = req.body.contratos_remetente_nome || cfg.contratos_remetente_nome || 'AssetCare Contratos';
+        const remetenteEmail = req.body.contratos_remetente_email || cfg.contratos_remetente_email || user;
+        const destino = req.body.destino_teste || req.body.destino;
+
+        if (!host || !user) {
+            return res.status(400).json({ error: 'Host e usuário SMTP são obrigatórios para testar.' });
+        }
+        if (!pass || String(pass).trim() === '') {
+            return res.status(400).json({ error: 'Informe a Senha / App Password do servidor SMTP de Contratos.' });
+        }
+
+        const transporter = nodemailer.createTransport({
+            host,
+            port: parseInt(port, 10) || 587,
+            secure: secure === '1' || secure === true || parseInt(port, 10) === 465,
+            auth: { user, pass }
+        });
+
+        await transporter.verify();
+
+        if (destino) {
+            await transporter.sendMail({
+                from: `"${remetenteNome}" <${remetenteEmail}>`,
+                to: destino,
+                subject: '[AssetCare Contratos] Teste de Conexão SMTP',
+                text: 'Olá! Este é um e-mail de teste da configuração SMTP exclusiva do módulo de Contratos do AssetCare.'
+            });
+        }
+
+        res.json({ message: 'Conexão SMTP de Contratos validada com sucesso!' + (destino ? ` E-mail enviado para ${destino}.` : '') });
+    } catch (err) {
+        res.status(500).json({ error: 'Falha no teste SMTP de Contratos: ' + err.message });
+    }
+});
+
 // Buscar contrato específico por ID
 app.get('/api/contratos/:id', (req, res) => {
     const { id } = req.params;
@@ -1322,7 +1487,9 @@ app.put('/api/contratos/:id', (req, res) => {
 app.get('/api/contratos', (req, res) => {
     const { id_cliente } = req.query;
     let query = `
-        SELECT C.*, CL.nome_empresa, CL.unidade, CL.cidade_uf 
+        SELECT C.*, CL.nome_empresa, CL.unidade, CL.cidade_uf, CL.contato_email, CL.contato_nome,
+               (SELECT COUNT(*) FROM CONTRATO_REVISOES R WHERE R.id_contrato = C.id_contrato) AS total_revisoes,
+               (SELECT COUNT(*) FROM CONTRATO_HISTORICO_ACOES H WHERE H.id_contrato = C.id_contrato) AS total_acoes
         FROM CONTRATOS C
         LEFT JOIN CLIENTES CL ON C.id_cliente = CL.id_cliente
     `;
@@ -1339,48 +1506,600 @@ app.get('/api/contratos', (req, res) => {
     });
 });
 
-// Atualizar status do contrato
-app.patch('/api/contratos/:id', (req, res) => {
-    const { id } = req.params;
-    const { status } = req.body;
-    if (!status) return res.status(400).json({ error: 'Status obrigatório.' });
+// ─── Fluxo de Revisões, Aprovação por E-mail, Assinatura e Cancelamento ─────
 
-    db.serialize(() => {
-        db.run(`UPDATE CONTRATOS SET status = ? WHERE id_contrato = ?`, [status, id], function(err) {
-            if (err) return res.status(500).json({ error: "Erro ao atualizar contrato." });
-            if (this.changes === 0) return res.status(404).json({ error: "Contrato não encontrado." });
+const uploadContrato = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: IS_VERCEL ? 4.5 * 1024 * 1024 : 20 * 1024 * 1024 }
+});
 
-            // Se o contrato for ativado, atualizar coberto = 1 para os ativos vinculados
-            if (status === 'Ativo') {
-                db.run(`
-                    UPDATE CLIENTE_ATIVOS_INSTALADOS 
-                    SET coberto = 1, 
-                        contrato_cobertura = (SELECT codigo_contrato FROM CONTRATOS WHERE id_contrato = ?)
-                    WHERE id_instalado IN (SELECT id_instalado FROM ATIVOS_CONTRATO WHERE id_contrato = ? AND id_instalado IS NOT NULL)
-                `, [id, id], (err2) => {
-                    if (err2) console.error("Erro ao marcar ativos como cobertos na ativação do contrato:", err2.message);
+async function salvarArquivoContrato(buffer, nomeArquivo, mimetype, idContrato) {
+    const safeFile = nomeArquivo.replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (USE_BLOB) {
+        return await salvarArquivoBlob(
+            { buffer, originalname: safeFile, fieldname: 'contrato', mimetype: mimetype || 'application/pdf' },
+            `contratos/contrato_${idContrato}`
+        );
+    }
+    const dir = path.join(__dirname, 'DATA', 'contratos', `contrato_${idContrato}`);
+    fs.mkdirSync(dir, { recursive: true });
+    const fullPath = path.join(dir, safeFile);
+    fs.writeFileSync(fullPath, buffer);
+    return `/DATA/contratos/contrato_${idContrato}/${safeFile}`;
+}
+
+function getClientIp(req) {
+    const fwd = req.headers['x-forwarded-for'];
+    if (fwd) return String(fwd).split(',')[0].trim();
+    return req.socket?.remoteAddress || req.ip || 'desconhecido';
+}
+
+function gerarHtmlEmailAprovacao({ contrato, cliente, codigoRevisao, linkAprovacao, mensagemEnvio, solicitadoPor, dataFormatada }) {
+    const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: contrato.moeda || 'USD' }).format(Number(contrato.valor_mensal) || 0);
+    const msgBloco = mensagemEnvio
+        ? `<div style="background:#f8fafc;border-left:4px solid #2563eb;padding:12px 16px;margin:18px 0;border-radius:4px;color:#334155;font-size:14px;"><strong>Mensagem da equipe AssetCare:</strong><br/>${String(mensagemEnvio).replace(/</g, '&lt;').replace(/\n/g, '<br/>')}</div>`
+        : '';
+
+    return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><title>Aprovação de Contrato ${contrato.codigo_contrato} (${codigoRevisao})</title></head>
+<body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
+  <div style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
+    <div style="background:#0f172a;color:#ffffff;padding:24px 28px;">
+      <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#38bdf8;font-weight:bold;">AssetCare • Solicitação de Aprovação</div>
+      <h1 style="margin:8px 0 0;font-size:20px;">Contrato ${contrato.codigo_contrato} — ${codigoRevisao}</h1>
+    </div>
+    <div style="padding:28px;">
+      <p style="margin-top:0;font-size:15px;">Olá, <strong>${cliente.contato_nome || cliente.nome_empresa || 'Cliente'}</strong>,</p>
+      <p style="font-size:14px;line-height:1.6;color:#475569;">
+        Enviamos em anexo o documento PDF referente à revisão <strong>${codigoRevisao}</strong> do contrato <strong>${contrato.codigo_contrato}</strong> para sua leitura e validação.
+      </p>
+      <table style="width:100%;border-collapse:collapse;margin:18px 0;font-size:13px;background:#f8fafc;border-radius:8px;">
+        <tr><td style="padding:10px 14px;color:#64748b;border-bottom:1px solid #e2e8f0;">Código do Contrato</td><td style="padding:10px 14px;font-weight:bold;border-bottom:1px solid #e2e8f0;">${contrato.codigo_contrato} (${codigoRevisao})</td></tr>
+        <tr><td style="padding:10px 14px;color:#64748b;border-bottom:1px solid #e2e8f0;">Empresa</td><td style="padding:10px 14px;font-weight:bold;border-bottom:1px solid #e2e8f0;">${cliente.nome_empresa || '—'}</td></tr>
+        <tr><td style="padding:10px 14px;color:#64748b;border-bottom:1px solid #e2e8f0;">Ativos Cobertos</td><td style="padding:10px 14px;font-weight:bold;border-bottom:1px solid #e2e8f0;">${contrato.numero_ativos || 0}</td></tr>
+        <tr><td style="padding:10px 14px;color:#64748b;border-bottom:1px solid #e2e8f0;">Valor Mensal</td><td style="padding:10px 14px;font-weight:bold;border-bottom:1px solid #e2e8f0;">${valorFormatado}</td></tr>
+        <tr><td style="padding:10px 14px;color:#64748b;">Solicitado por</td><td style="padding:10px 14px;">${solicitadoPor} em ${dataFormatada}</td></tr>
+      </table>
+      ${msgBloco}
+      <p style="font-size:14px;line-height:1.6;color:#475569;">
+        Acesse a página exclusiva abaixo para ler o documento completo e escolher uma das opções: <strong>Aprovar</strong>, <strong>Assinar</strong> (eletronicamente ou anexando o contrato digitalizado) ou <strong>Solicitar Revisão</strong>:
+      </p>
+      <div style="text-align:center;margin:28px 0;">
+        <a href="${linkAprovacao}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 28px;border-radius:8px;font-size:15px;">
+          Abrir Contrato e Responder (${codigoRevisao})
+        </a>
+      </div>
+      <p style="font-size:12px;color:#94a3b8;word-break:break-all;">
+        Caso o botão não funcione, copie e cole este link no navegador:<br/>
+        <a href="${linkAprovacao}" style="color:#2563eb;">${linkAprovacao}</a>
+      </p>
+    </div>
+    <div style="background:#f8fafc;padding:16px 28px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">
+      Rastreio automático AssetCare • Todas as revisões e ações são registradas com data, hora e histórico imutável.
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+// Solicitar Aprovação ao Cliente (gera REV00, REV01..., congela PDF e dispara e-mail)
+app.post('/api/contratos/:id/solicitar-aprovacao', uploadContrato.single('pdf'), async (req, res) => {
+    const idContrato = req.params.id;
+    const { email_destinatario, mensagem_envio, solicitado_por } = req.body || {};
+
+    if (!req.file || !req.file.buffer) {
+        return res.status(400).json({ error: 'O arquivo PDF do contrato é obrigatório para solicitar aprovação.' });
+    }
+
+    try {
+        const contrato = await new Promise((resolve, reject) => {
+            db.get(
+                `SELECT C.*, CL.nome_empresa, CL.unidade, CL.cidade_uf, CL.cnpj, CL.contato_nome, CL.contato_telefone, CL.contato_email
+                 FROM CONTRATOS C
+                 LEFT JOIN CLIENTES CL ON C.id_cliente = CL.id_cliente
+                 WHERE C.id_contrato = ?`,
+                [idContrato],
+                (err, row) => err ? reject(err) : resolve(row)
+            );
+        });
+
+        if (!contrato) return res.status(404).json({ error: 'Contrato não encontrado.' });
+        if (contrato.status === 'Cancelado') {
+            return res.status(400).json({ error: 'Contratos cancelados não podem ser enviados para aprovação.' });
+        }
+
+        const destinatario = (email_destinatario || contrato.contato_email || '').trim();
+        if (!destinatario) {
+            return res.status(400).json({ error: 'Informe um e-mail de destinatário válido.' });
+        }
+
+        const ativos = await new Promise((resolve, reject) => {
+            db.all(`SELECT * FROM ATIVOS_CONTRATO WHERE id_contrato = ?`, [idContrato], (err, rows) => err ? reject(err) : resolve(rows || []));
+        });
+
+        const revRow = await new Promise((resolve, reject) => {
+            db.get(`SELECT MAX(numero_revisao) AS max_rev FROM CONTRATO_REVISOES WHERE id_contrato = ?`, [idContrato], (err, row) => err ? reject(err) : resolve(row));
+        });
+
+        const nextRevNum = (revRow && revRow.max_rev !== null && revRow.max_rev !== undefined) ? (Number(revRow.max_rev) + 1) : 0;
+        const codigoRevisao = `REV${String(nextRevNum).padStart(2, '0')}`;
+        const tokenAcesso = crypto.randomBytes(32).toString('hex');
+        const agoraIso = new Date().toISOString();
+        const dataFormatada = new Date(agoraIso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+        const autor = (solicitado_por || 'Administrador').trim();
+
+        const safeCod = String(contrato.codigo_contrato || `contrato_${idContrato}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const nomePdf = `${safeCod}_${codigoRevisao}_${Date.now()}.pdf`;
+        const pdfUrl = await salvarArquivoContrato(req.file.buffer, nomePdf, 'application/pdf', idContrato);
+
+        const cfg = await carregarConfigSmtpContratos();
+        const isSimulado = cfg.contratos_modo_simulado !== '0';
+
+        const baseUrl = (cfg.contratos_url_base && cfg.contratos_url_base.trim())
+            ? cfg.contratos_url_base.trim().replace(/\/+$/, '')
+            : `${req.protocol}://${req.get('host')}`;
+        const linkAprovacao = `${baseUrl}/aprovacao-contrato.html?token=${tokenAcesso}`;
+
+        const htmlEmail = gerarHtmlEmailAprovacao({
+            contrato,
+            cliente: contrato,
+            codigoRevisao,
+            linkAprovacao,
+            mensagemEnvio: mensagem_envio || '',
+            solicitadoPor: autor,
+            dataFormatada
+        });
+
+        let emailHtmlUrl = null;
+        let modoEnvio = isSimulado ? 'SIMULADO' : 'SMTP';
+
+        if (isSimulado) {
+            const htmlFile = `email_${safeCod}_${codigoRevisao}_${Date.now()}.html`;
+            emailHtmlUrl = await salvarArquivoContrato(Buffer.from(htmlEmail, 'utf-8'), htmlFile, 'text/html', idContrato);
+        } else {
+            if (!cfg.contratos_smtp_host || !cfg.contratos_smtp_user || !cfg.contratos_smtp_pass) {
+                return res.status(400).json({
+                    error: 'Configuração SMTP exclusiva de Contratos incompleta. Configure em "Config. SMTP Contratos" ou ative o Modo Simulado.'
                 });
             }
+            const transporter = nodemailer.createTransport({
+                host: cfg.contratos_smtp_host,
+                port: parseInt(cfg.contratos_smtp_port, 10) || 587,
+                secure: cfg.contratos_smtp_secure === '1' || parseInt(cfg.contratos_smtp_port, 10) === 465,
+                auth: {
+                    user: cfg.contratos_smtp_user,
+                    pass: cfg.contratos_smtp_pass
+                }
+            });
 
-            res.json({ message: "Contrato atualizado.", status });
+            const remetenteNome = cfg.contratos_remetente_nome || 'AssetCare Contratos';
+            const remetenteEmail = cfg.contratos_remetente_email || cfg.contratos_smtp_user;
+            const destinoFinal = (cfg.contratos_email_redirecionamento && cfg.contratos_email_redirecionamento.trim())
+                ? cfg.contratos_email_redirecionamento.trim()
+                : destinatario;
+
+            await transporter.sendMail({
+                from: `"${remetenteNome}" <${remetenteEmail}>`,
+                to: destinoFinal,
+                subject: `[AssetCare] Aprovação de Contrato ${contrato.codigo_contrato} (${codigoRevisao})`,
+                html: htmlEmail,
+                attachments: [
+                    {
+                        filename: `${safeCod}_${codigoRevisao}.pdf`,
+                        content: req.file.buffer,
+                        contentType: 'application/pdf'
+                    }
+                ]
+            });
+        }
+
+        const snapshot = JSON.stringify({
+            contrato: {
+                id_contrato: contrato.id_contrato,
+                codigo_contrato: contrato.codigo_contrato,
+                data_inicio: contrato.data_inicio,
+                data_renovacao: contrato.data_renovacao,
+                numero_ativos: contrato.numero_ativos,
+                valor_mensal: contrato.valor_mensal,
+                duracao_meses: contrato.duracao_meses,
+                moeda: contrato.moeda || 'USD',
+                nome_empresa: contrato.nome_empresa,
+                unidade: contrato.unidade,
+                cidade_uf: contrato.cidade_uf
+            },
+            ativos
+        });
+
+        const idRevisao = await new Promise((resolve, reject) => {
+            db.run(
+                `INSERT INTO CONTRATO_REVISOES
+                 (id_contrato, codigo_revisao, numero_revisao, token_acesso, status_revisao, email_destinatario, mensagem_envio, solicitado_por, data_solicitacao, pdf_url, snapshot_json, modo_envio, email_html_url)
+                 VALUES (?, ?, ?, ?, 'Enviado', ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [idContrato, codigoRevisao, nextRevNum, tokenAcesso, destinatario, mensagem_envio || '', autor, agoraIso, pdfUrl, snapshot, modoEnvio, emailHtmlUrl],
+                function(err) { err ? reject(err) : resolve(this.lastID); }
+            );
+        });
+
+        await new Promise((resolve, reject) => {
+            db.run(
+                `INSERT INTO CONTRATO_HISTORICO_ACOES
+                 (id_contrato, id_revisao, codigo_revisao, tipo_acao, realizado_por, observacoes, ip_origem, data_hora)
+                 VALUES (?, ?, ?, 'SOLICITACAO_ENVIADA', ?, ?, ?, ?)`,
+                [
+                    idContrato,
+                    idRevisao,
+                    codigoRevisao,
+                    autor,
+                    `Enviado para ${destinatario} (${modoEnvio})${mensagem_envio ? ' — ' + mensagem_envio : ''}`,
+                    getClientIp(req),
+                    agoraIso
+                ],
+                (err) => err ? reject(err) : resolve()
+            );
+        });
+
+        await new Promise((resolve, reject) => {
+            db.run(
+                `UPDATE CONTRATOS SET status = 'Solicitado', revisao_atual = ? WHERE id_contrato = ?`,
+                [nextRevNum, idContrato],
+                (err) => err ? reject(err) : resolve()
+            );
+        });
+
+        res.status(201).json({
+            message: isSimulado
+                ? `Revisão ${codigoRevisao} registrada em Modo Simulado (PDF congelado e link de aprovação gerados).`
+                : `Revisão ${codigoRevisao} enviada com sucesso para ${destinatario} com PDF anexo!`,
+            id_revisao: idRevisao,
+            codigo_revisao: codigoRevisao,
+            token_acesso: tokenAcesso,
+            link_aprovacao: linkAprovacao,
+            pdf_url: pdfUrl,
+            email_html_url: emailHtmlUrl,
+            modo_envio: modoEnvio
+        });
+    } catch (err) {
+        console.error('Erro ao solicitar aprovação:', err);
+        res.status(500).json({ error: 'Erro ao solicitar aprovação do contrato: ' + err.message });
+    }
+});
+
+// Histórico completo e imutável de revisões e ações do contrato
+app.get('/api/contratos/:id/historico', (req, res) => {
+    const idContrato = req.params.id;
+    db.all(
+        `SELECT * FROM CONTRATO_REVISOES WHERE id_contrato = ? ORDER BY numero_revisao DESC`,
+        [idContrato],
+        (errRev, revisoes) => {
+            if (errRev) return res.status(500).json({ error: 'Erro ao carregar revisões.' });
+            db.all(
+                `SELECT * FROM CONTRATO_HISTORICO_ACOES WHERE id_contrato = ? ORDER BY id_acao DESC`,
+                [idContrato],
+                (errAcoes, acoes) => {
+                    if (errAcoes) return res.status(500).json({ error: 'Erro ao carregar histórico de ações.' });
+                    res.json({
+                        revisoes: revisoes || [],
+                        acoes: acoes || []
+                    });
+                }
+            );
+        }
+    );
+});
+
+// Arquivar / Cancelar Contrato (somente Administrador — nunca exclui fisicamente)
+app.post('/api/contratos/:id/cancelar', (req, res) => {
+    const idContrato = req.params.id;
+    const { realizado_por, nivel_acesso, motivo } = req.body || {};
+
+    if (nivel_acesso !== 'Administrador') {
+        return res.status(403).json({ error: 'Apenas Administradores podem arquivar ou cancelar um contrato.' });
+    }
+
+    const agoraIso = new Date().toISOString();
+    db.get(`SELECT id_contrato, status, revisao_atual FROM CONTRATOS WHERE id_contrato = ?`, [idContrato], (err, contrato) => {
+        if (err) return res.status(500).json({ error: 'Erro ao consultar contrato.' });
+        if (!contrato) return res.status(404).json({ error: 'Contrato não encontrado.' });
+
+        const codRev = (contrato.revisao_atual !== null && contrato.revisao_atual >= 0)
+            ? `REV${String(contrato.revisao_atual).padStart(2, '0')}`
+            : 'SIMULAÇÃO';
+
+        db.run(`UPDATE CONTRATOS SET status = 'Cancelado' WHERE id_contrato = ?`, [idContrato], (errUpd) => {
+            if (errUpd) return res.status(500).json({ error: 'Erro ao cancelar contrato.' });
+
+            db.run(
+                `INSERT INTO CONTRATO_HISTORICO_ACOES
+                 (id_contrato, codigo_revisao, tipo_acao, realizado_por, observacoes, ip_origem, data_hora)
+                 VALUES (?, ?, 'CANCELADO', ?, ?, ?, ?)`,
+                [
+                    idContrato,
+                    codRev,
+                    realizado_por || 'Administrador',
+                    motivo || 'Contrato arquivado/cancelado pelo administrador.',
+                    getClientIp(req),
+                    agoraIso
+                ],
+                (errLog) => {
+                    if (errLog) console.error('Erro ao registrar cancelamento:', errLog.message);
+                    res.json({ message: 'Contrato arquivado/cancelado com sucesso. Todo o histórico foi preservado.', status: 'Cancelado' });
+                }
+            );
         });
     });
 });
 
-// Remover Contrato e dependentes
+// Bloqueio permanente de exclusão física para garantir rastreabilidade
 app.delete('/api/contratos/:id', (req, res) => {
-    const { id } = req.params;
-    
-    // Deleta os ativos antes do contrato
-    db.run(`DELETE FROM ATIVOS_CONTRATO WHERE id_contrato = ?`, [id], err => {
-        if (err) return res.status(500).json({ error: "Erro ao remover ativos do contrato." });
-        
-        // Deleta o contrato
-        db.run(`DELETE FROM CONTRATOS WHERE id_contrato = ?`, [id], function(err) {
-            if (err) return res.status(500).json({ error: "Erro ao remover contrato." });
-            res.json({ message: "Contrato removido com sucesso." });
-        });
+    return res.status(403).json({
+        error: 'Contratos e termos revisados não podem ser excluídos fisicamente por política de rastreio. Utilize o cancelamento administrativo.'
     });
+});
+
+// ─── Endpoints Públicos da Página do Cliente (por Token Único) ──────────────
+
+app.get('/api/aprovacao/:token', (req, res) => {
+    const { token } = req.params;
+    db.get(
+        `SELECT R.*, C.codigo_contrato, C.status AS contrato_status, C.revisao_atual,
+                CL.nome_empresa, CL.unidade, CL.cidade_uf, CL.contato_nome, CL.contato_email
+         FROM CONTRATO_REVISOES R
+         INNER JOIN CONTRATOS C ON R.id_contrato = C.id_contrato
+         LEFT JOIN CLIENTES CL ON C.id_cliente = CL.id_cliente
+         WHERE R.token_acesso = ?`,
+        [token],
+        (err, rev) => {
+            if (err) return res.status(500).json({ error: 'Erro ao consultar token de aprovação.' });
+            if (!rev) return res.status(404).json({ error: 'Link de aprovação inválido ou não encontrado.' });
+
+            db.all(
+                `SELECT id_acao, codigo_revisao, tipo_acao, realizado_por, cargo_documento, observacoes, arquivo_assinado_url, data_hora
+                 FROM CONTRATO_HISTORICO_ACOES
+                 WHERE id_contrato = ?
+                 ORDER BY id_acao DESC`,
+                [rev.id_contrato],
+                (errHist, historico) => {
+                    if (errHist) return res.status(500).json({ error: 'Erro ao carregar histórico.' });
+                    let snapshot = null;
+                    try { snapshot = rev.snapshot_json ? JSON.parse(rev.snapshot_json) : null; } catch (_) {}
+
+                    const isRevisaoAtual = Number(rev.numero_revisao) === Number(rev.revisao_atual);
+                    const contratoCancelado = rev.contrato_status === 'Cancelado';
+
+                    res.json({
+                        revisao: {
+                            id_revisao: rev.id_revisao,
+                            id_contrato: rev.id_contrato,
+                            codigo_contrato: rev.codigo_contrato,
+                            codigo_revisao: rev.codigo_revisao,
+                            numero_revisao: rev.numero_revisao,
+                            status_revisao: rev.status_revisao,
+                            contrato_status: rev.contrato_status,
+                            email_destinatario: rev.email_destinatario,
+                            mensagem_envio: rev.mensagem_envio,
+                            solicitado_por: rev.solicitado_por,
+                            data_solicitacao: rev.data_solicitacao,
+                            pdf_url: rev.pdf_url,
+                            nome_empresa: rev.nome_empresa,
+                            unidade: rev.unidade,
+                            cidade_uf: rev.cidade_uf,
+                            contato_nome: rev.contato_nome,
+                            is_revisao_atual: isRevisaoAtual,
+                            contrato_cancelado: contratoCancelado
+                        },
+                        snapshot,
+                        historico: historico || []
+                    });
+                }
+            );
+        }
+    );
+});
+
+app.post('/api/aprovacao/:token/aprovar', (req, res) => {
+    const { token } = req.params;
+    const { realizado_por, cargo_documento, observacoes } = req.body || {};
+
+    if (!realizado_por || !String(realizado_por).trim()) {
+        return res.status(400).json({ error: 'Informe o nome completo de quem está aprovando.' });
+    }
+
+    db.get(
+        `SELECT R.*, C.status AS contrato_status, C.revisao_atual
+         FROM CONTRATO_REVISOES R
+         INNER JOIN CONTRATOS C ON R.id_contrato = C.id_contrato
+         WHERE R.token_acesso = ?`,
+        [token],
+        (err, rev) => {
+            if (err) return res.status(500).json({ error: 'Erro ao validar aprovação.' });
+            if (!rev) return res.status(404).json({ error: 'Link de aprovação inválido.' });
+            if (rev.contrato_status === 'Cancelado') return res.status(400).json({ error: 'Este contrato foi cancelado.' });
+            if (Number(rev.numero_revisao) !== Number(rev.revisao_atual)) {
+                return res.status(400).json({ error: 'Esta revisão já foi substituída por uma versão mais recente.' });
+            }
+            if (rev.status_revisao !== 'Enviado') {
+                return res.status(400).json({ error: `Esta revisão está em status "${rev.status_revisao}" e não pode ser aprovada novamente.` });
+            }
+
+            const agoraIso = new Date().toISOString();
+            db.serialize(() => {
+                db.run(`UPDATE CONTRATO_REVISOES SET status_revisao = 'Aprovado' WHERE id_revisao = ?`, [rev.id_revisao]);
+                db.run(`UPDATE CONTRATOS SET status = 'Aprovado' WHERE id_contrato = ?`, [rev.id_contrato]);
+                db.run(
+                    `INSERT INTO CONTRATO_HISTORICO_ACOES
+                     (id_contrato, id_revisao, codigo_revisao, tipo_acao, realizado_por, cargo_documento, observacoes, ip_origem, data_hora)
+                     VALUES (?, ?, ?, 'APROVADO', ?, ?, ?, ?, ?)`,
+                    [
+                        rev.id_contrato,
+                        rev.id_revisao,
+                        rev.codigo_revisao,
+                        String(realizado_por).trim(),
+                        String(cargo_documento || '').trim(),
+                        String(observacoes || 'Termos comerciais aprovados pelo cliente.').trim(),
+                        getClientIp(req),
+                        agoraIso
+                    ],
+                    (errLog) => {
+                        if (errLog) return res.status(500).json({ error: 'Erro ao registrar aprovação.' });
+                        res.json({
+                            message: `Contrato aprovado na revisão ${rev.codigo_revisao}! Agora você pode prosseguir para a assinatura.`,
+                            status_revisao: 'Aprovado'
+                        });
+                    }
+                );
+            });
+        }
+    );
+});
+
+app.post('/api/aprovacao/:token/assinar', uploadContrato.single('arquivo_assinado'), async (req, res) => {
+    const { token } = req.params;
+    const { realizado_por, cargo_documento, assinatura_base64, observacoes } = req.body || {};
+
+    if (!realizado_por || !String(realizado_por).trim()) {
+        return res.status(400).json({ error: 'Informe o nome completo do signatário.' });
+    }
+    if (!assinatura_base64 && !req.file) {
+        return res.status(400).json({ error: 'Realize a assinatura eletrônica no quadro ou anexe o documento assinado e digitalizado.' });
+    }
+
+    try {
+        const rev = await new Promise((resolve, reject) => {
+            db.get(
+                `SELECT R.*, C.codigo_contrato, C.status AS contrato_status, C.revisao_atual
+                 FROM CONTRATO_REVISOES R
+                 INNER JOIN CONTRATOS C ON R.id_contrato = C.id_contrato
+                 WHERE R.token_acesso = ?`,
+                [token],
+                (err, row) => err ? reject(err) : resolve(row)
+            );
+        });
+
+        if (!rev) return res.status(404).json({ error: 'Link de aprovação inválido.' });
+        if (rev.contrato_status === 'Cancelado') return res.status(400).json({ error: 'Este contrato foi cancelado.' });
+        if (Number(rev.numero_revisao) !== Number(rev.revisao_atual)) {
+            return res.status(400).json({ error: 'Esta revisão já foi substituída por uma versão mais recente.' });
+        }
+        if (rev.status_revisao !== 'Aprovado') {
+            return res.status(400).json({ error: 'Aprove os termos comerciais antes de assinar o contrato.' });
+        }
+
+        let arquivoAssinadoUrl = null;
+        if (req.file && req.file.buffer) {
+            const ext = path.extname(req.file.originalname || '.pdf') || '.pdf';
+            const safeCod = String(rev.codigo_contrato || `contrato_${rev.id_contrato}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+            const nomeArquivo = `${safeCod}_${rev.codigo_revisao}_ASSINADO_${Date.now()}${ext}`;
+            arquivoAssinadoUrl = await salvarArquivoContrato(req.file.buffer, nomeArquivo, req.file.mimetype, rev.id_contrato);
+        }
+
+        const agoraIso = new Date().toISOString();
+
+        await new Promise((resolve, reject) => {
+            db.serialize(() => {
+                db.run(`UPDATE CONTRATO_REVISOES SET status_revisao = 'Assinado' WHERE id_revisao = ?`, [rev.id_revisao]);
+                db.run(`UPDATE CONTRATOS SET status = 'Ativo' WHERE id_contrato = ?`, [rev.id_contrato]);
+                db.run(
+                    `UPDATE CLIENTE_ATIVOS_INSTALADOS
+                     SET coberto = 1,
+                         contrato_cobertura = (SELECT codigo_contrato FROM CONTRATOS WHERE id_contrato = ?)
+                     WHERE id_instalado IN (SELECT id_instalado FROM ATIVOS_CONTRATO WHERE id_contrato = ? AND id_instalado IS NOT NULL)`,
+                    [rev.id_contrato, rev.id_contrato]
+                );
+                db.run(
+                    `INSERT INTO CONTRATO_HISTORICO_ACOES
+                     (id_contrato, id_revisao, codigo_revisao, tipo_acao, realizado_por, cargo_documento, observacoes, assinatura_base64, arquivo_assinado_url, ip_origem, data_hora)
+                     VALUES (?, ?, ?, 'ASSINADO', ?, ?, ?, ?, ?, ?, ?)`,
+                    [
+                        rev.id_contrato,
+                        rev.id_revisao,
+                        rev.codigo_revisao,
+                        String(realizado_por).trim(),
+                        String(cargo_documento || '').trim(),
+                        String(observacoes || (arquivoAssinadoUrl ? 'Contrato assinado e documento digitalizado anexado.' : 'Contrato assinado eletronicamente.')).trim(),
+                        assinatura_base64 || null,
+                        arquivoAssinadoUrl,
+                        getClientIp(req),
+                        agoraIso
+                    ],
+                    (errLog) => errLog ? reject(errLog) : resolve()
+                );
+            });
+        });
+
+        res.json({
+            message: `Contrato assinado e ativado com sucesso (${rev.codigo_revisao})!`,
+            status_revisao: 'Assinado',
+            arquivo_assinado_url: arquivoAssinadoUrl
+        });
+    } catch (err) {
+        console.error('Erro ao assinar contrato:', err);
+        res.status(500).json({ error: 'Erro ao registrar assinatura: ' + err.message });
+    }
+});
+
+app.post('/api/aprovacao/:token/solicitar-revisao', (req, res) => {
+    const { token } = req.params;
+    const { realizado_por, cargo_documento, observacoes } = req.body || {};
+
+    if (!realizado_por || !String(realizado_por).trim()) {
+        return res.status(400).json({ error: 'Informe seu nome para registrar a solicitação de revisão.' });
+    }
+    if (!observacoes || !String(observacoes).trim()) {
+        return res.status(400).json({ error: 'Descreva o que deseja modificar, alterar ou inserir no contrato.' });
+    }
+
+    db.get(
+        `SELECT R.*, C.status AS contrato_status, C.revisao_atual
+         FROM CONTRATO_REVISOES R
+         INNER JOIN CONTRATOS C ON R.id_contrato = C.id_contrato
+         WHERE R.token_acesso = ?`,
+        [token],
+        (err, rev) => {
+            if (err) return res.status(500).json({ error: 'Erro ao consultar revisão.' });
+            if (!rev) return res.status(404).json({ error: 'Link de aprovação inválido.' });
+            if (rev.contrato_status === 'Cancelado') return res.status(400).json({ error: 'Este contrato foi cancelado.' });
+            if (Number(rev.numero_revisao) !== Number(rev.revisao_atual)) {
+                return res.status(400).json({ error: 'Esta revisão já foi substituída por uma versão mais recente.' });
+            }
+            if (rev.status_revisao === 'Assinado' || rev.status_revisao === 'Revisão Solicitada') {
+                return res.status(400).json({ error: `Esta revisão já foi finalizada com status "${rev.status_revisao}".` });
+            }
+
+            const agoraIso = new Date().toISOString();
+            const obsLimpa = String(observacoes).trim();
+
+            db.serialize(() => {
+                db.run(`UPDATE CONTRATO_REVISOES SET status_revisao = 'Revisão Solicitada' WHERE id_revisao = ?`, [rev.id_revisao]);
+                db.run(
+                    `UPDATE CONTRATOS SET status = 'Em Simulação', motivo_recusa = ? WHERE id_contrato = ?`,
+                    [`[${rev.codigo_revisao}] ${obsLimpa}`, rev.id_contrato]
+                );
+                db.run(
+                    `INSERT INTO CONTRATO_HISTORICO_ACOES
+                     (id_contrato, id_revisao, codigo_revisao, tipo_acao, realizado_por, cargo_documento, observacoes, ip_origem, data_hora)
+                     VALUES (?, ?, ?, 'REVISAO_SOLICITADA', ?, ?, ?, ?, ?)`,
+                    [
+                        rev.id_contrato,
+                        rev.id_revisao,
+                        rev.codigo_revisao,
+                        String(realizado_por).trim(),
+                        String(cargo_documento || '').trim(),
+                        obsLimpa,
+                        getClientIp(req),
+                        agoraIso
+                    ],
+                    (errLog) => {
+                        if (errLog) return res.status(500).json({ error: 'Erro ao registrar solicitação de revisão.' });
+                        res.json({
+                            message: `Solicitação de revisão registrada na ${rev.codigo_revisao}! A equipe AssetCare receberá seus ajustes para preparar a próxima revisão.`,
+                            status_revisao: 'Revisão Solicitada'
+                        });
+                    }
+                );
+            });
+        }
+    );
 });
 
 // ─── Endpoints de Viabilidade Financeira (Custos Fixos) ─────────────────────

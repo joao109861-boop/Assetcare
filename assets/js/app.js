@@ -952,183 +952,197 @@ document.addEventListener('DOMContentLoaded', () => {
 
 });
 
-// --- Função Global: Download do Contrato em PDF ---
-window.baixarContratoPdf = async (id_contrato) => {
+// --- Função Global: Gerar Documento PDF do Contrato (Blob + jsPDF) ---
+window.gerarContratoPdfBlob = async (id_contrato, codigoRevisao = '') => {
     if (!window.jspdf || !window.jspdf.jsPDF) {
-        alert('Biblioteca PDF não carregada.');
-        return;
+        throw new Error('Biblioteca PDF (jsPDF) não carregada nesta página.');
     }
-    
-    try {
-        // Buscar dados do contrato
-        const resContratos = await fetch(`/api/contratos`);
-        const contratos = await resContratos.json();
-        const contrato = contratos.find(c => String(c.id_contrato) === String(id_contrato));
-        if (!contrato) throw new Error("Contrato não encontrado.");
 
-        // Buscar dados do cliente
-        const resClientes = await fetch(`/api/clientes`);
-        const clientes = await resClientes.json();
-        const cliente = clientes.find(c => String(c.id_cliente) === String(contrato.id_cliente));
-        if (!cliente) throw new Error("Cliente não encontrado.");
+    // Buscar dados do contrato
+    const resContratos = await fetch(`/api/contratos`);
+    const contratos = await resContratos.json();
+    const contrato = contratos.find(c => String(c.id_contrato) === String(id_contrato));
+    if (!contrato) throw new Error("Contrato não encontrado.");
 
-        // Buscar ativos
-        const resAtivos = await fetch(`/api/ativos-contrato?id_contrato=${id_contrato}`);
-        const ativos = await resAtivos.json();
+    // Buscar dados do cliente
+    const resClientes = await fetch(`/api/clientes`);
+    const clientes = await resClientes.json();
+    const cliente = clientes.find(c => String(c.id_cliente) === String(contrato.id_cliente));
+    if (!cliente) throw new Error("Cliente não encontrado.");
 
-        // Referência do jsPDF
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF('p', 'mm', 'a4');
+    // Buscar ativos
+    const resAtivos = await fetch(`/api/ativos-contrato?id_contrato=${id_contrato}`);
+    const ativos = await resAtivos.json();
 
-        const safeNomeCliente = cliente.nome_empresa.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+    // Referência do jsPDF
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p', 'mm', 'a4');
 
-        // Função auxiliar para carregar imagem
-        const carregarImagem = (url) => new Promise((resolve) => {
-            const img = new Image();
-            img.crossOrigin = 'Anonymous';
-            img.onload = () => resolve(img);
-            img.onerror = () => resolve(null);
-            img.src = url;
+    const safeNomeCliente = (cliente.nome_empresa || 'cliente').replace(/[^a-z0-9]/gi, '_').toLowerCase();
+
+    // Função auxiliar para carregar imagem
+    const carregarImagem = (url) => new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'Anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+    });
+
+    // Carregar logos
+    const logoIhtech = await carregarImagem(`/assets/img/logo_ihtech.svg?v=${Date.now()}`);
+    let logoCliente = await carregarImagem(`/DATA/clientes/${safeNomeCliente}/logo.png?v=${Date.now()}`);
+    if (!logoCliente) {
+        logoCliente = await carregarImagem(`/DATA/clientes/${safeNomeCliente}/logo.jpg?v=${Date.now()}`);
+    }
+
+    // --- PÁGINA 1: CAPA ---
+    if (logoIhtech) {
+        const canvasIhtech = document.createElement('canvas');
+        canvasIhtech.width = logoIhtech.naturalWidth || logoIhtech.width || 1962;
+        canvasIhtech.height = logoIhtech.naturalHeight || logoIhtech.height || 458;
+        const ctxI = canvasIhtech.getContext('2d');
+        ctxI.drawImage(logoIhtech, 0, 0, canvasIhtech.width, canvasIhtech.height);
+        doc.addImage(canvasIhtech.toDataURL('image/png'), 'PNG', 10, 10, 40, (40 * canvasIhtech.height) / canvasIhtech.width);
+    }
+
+    if (logoCliente) {
+        const canvasL = document.createElement('canvas');
+        canvasL.width = logoCliente.naturalWidth; canvasL.height = logoCliente.naturalHeight;
+        const ctxL = canvasL.getContext('2d');
+        ctxL.drawImage(logoCliente, 0, 0);
+
+        const maxW = 60, maxH = 30;
+        let w = maxW, h = (w * canvasL.height) / canvasL.width;
+        if (h > maxH) { h = maxH; w = (h * canvasL.width) / canvasL.height; }
+        doc.addImage(canvasL.toDataURL('image/png'), 'PNG', 105 - (w / 2), 70, w, h);
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(22);
+    doc.setTextColor(3, 105, 161);
+    const nomeEmpresaUnidade = cliente.unidade ? `${cliente.nome_empresa} - ${cliente.unidade}` : cliente.nome_empresa;
+    doc.text(nomeEmpresaUnidade, 105, 130, { align: 'center' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(16);
+    doc.setTextColor(51, 65, 85);
+    const codContratoCurto = (contrato.codigo_contrato || `CTR-${contrato.id_contrato}`).split(' ')[0] || `CTR-${contrato.id_contrato}`;
+    doc.text(`Contrato ${codContratoCurto}`, 105, 145, { align: 'center' });
+
+    if (codigoRevisao) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.setTextColor(217, 119, 6);
+        doc.text(`Revisão: ${codigoRevisao}`, 105, 156, { align: 'center' });
+    }
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(12);
+    doc.setTextColor(100, 116, 139);
+    const dataHoje = new Date().toLocaleDateString('pt-BR');
+    doc.text(`Data de Emissão: ${dataHoje}`, 105, 270, { align: 'center' });
+
+    // --- PÁGINA 2: PREMISSAS ---
+    doc.addPage();
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(3, 105, 161);
+    doc.text('1 - PREMISSAS DO CONTRATO', 14, 20);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(51, 65, 85);
+    doc.text('1.1 - XXXXXXX', 14, 30);
+    doc.text('1.2 - XXXXXXX', 14, 38);
+    doc.text('1.3 - XXXXXXX', 14, 46);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(3, 105, 161);
+    doc.text('2 - CLÁUSULAS E RESPONSABILIDADES', 14, 66);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(51, 65, 85);
+    doc.text('2.1 - XXXXXXX', 14, 76);
+    doc.text('2.2 - XXXXXXX', 14, 84);
+    doc.text('2.3 - XXXXXXX', 14, 92);
+
+    // --- PÁGINA 3: INFORMAÇÕES E ESCOPO ---
+    doc.addPage();
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(3, 105, 161);
+    doc.text('3 - RESUMO COMERCIAL', 14, 20);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(51, 65, 85);
+    const formatCurrency = (val) => '$ ' + Number(val || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const formatDate = (str) => str ? str.split('-').reverse().join('/') : '—';
+
+    doc.text(`Início da Vigência: ${formatDate(contrato.data_inicio)}`, 14, 32);
+    doc.text(`Renovação Prevista: ${formatDate(contrato.data_renovacao)}`, 14, 40);
+    doc.text(`Duração do Contrato: ${contrato.duracao_meses || 24} meses`, 14, 48);
+    doc.text(`Valor Mensal Bruto: ${formatCurrency(contrato.valor_mensal)}`, 14, 56);
+    doc.text(`Número de Ativos Contratados: ${contrato.numero_ativos}`, 14, 64);
+
+    doc.setFont('helvetica', 'bold');
+    doc.text('Desenvolvido por:', 14, 72);
+    doc.setFont('helvetica', 'normal');
+    doc.text('Equipe de Engenharia IHTECH', 14, 80);
+
+    doc.setFont('helvetica', 'bold');
+    doc.text('Aprovado por:', 105, 72);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`${cliente.nome_empresa} - Representante Legal`, 105, 80);
+
+    // Tabela de Ativos
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(3, 105, 161);
+    doc.text('4 - ESCOPO DE SERVIÇOS (ATIVOS)', 14, 100);
+
+    if (ativos.length > 0) {
+        const tableData = ativos.map(a => [
+            a.tag,
+            a.descricao || 'N/A',
+            a.sla,
+            a.preditivo === 'Sim' ? 'Sim' : 'Não',
+            formatCurrency(a.mensalidade_bruta)
+        ]);
+
+        doc.autoTable({
+            startY: 110,
+            head: [['TAG', 'Descrição', 'Criticidade (SLA)', 'Preditivo', 'Mensalidade']],
+            body: tableData,
+            styles: { fontSize: 9 },
+            headStyles: { fillColor: [3, 105, 161] },
+            alternateRowStyles: { fillColor: [241, 245, 249] }
         });
-
-        // Carregar logos
-        const logoIhtech = await carregarImagem(`/assets/img/logo_ihtech.svg?v=${Date.now()}`);
-        let logoCliente = await carregarImagem(`/DATA/clientes/${safeNomeCliente}/logo.png?v=${Date.now()}`);
-        if (!logoCliente) {
-            logoCliente = await carregarImagem(`/DATA/clientes/${safeNomeCliente}/logo.jpg?v=${Date.now()}`);
-        }
-
-        // --- PÁGINA 1: CAPA ---
-        if (logoIhtech) {
-            const canvasIhtech = document.createElement('canvas');
-            canvasIhtech.width = logoIhtech.naturalWidth || logoIhtech.width || 1962; 
-            canvasIhtech.height = logoIhtech.naturalHeight || logoIhtech.height || 458;
-            const ctxI = canvasIhtech.getContext('2d');
-            ctxI.drawImage(logoIhtech, 0, 0, canvasIhtech.width, canvasIhtech.height);
-            doc.addImage(canvasIhtech.toDataURL('image/png'), 'PNG', 10, 10, 40, (40 * canvasIhtech.height) / canvasIhtech.width);
-        }
-
-        if (logoCliente) {
-            const canvasL = document.createElement('canvas');
-            canvasL.width = logoCliente.naturalWidth; canvasL.height = logoCliente.naturalHeight;
-            const ctxL = canvasL.getContext('2d');
-            ctxL.drawImage(logoCliente, 0, 0);
-            
-            const maxW = 60, maxH = 30;
-            let w = maxW, h = (w * canvasL.height) / canvasL.width;
-            if (h > maxH) { h = maxH; w = (h * canvasL.width) / canvasL.height; }
-            doc.addImage(canvasL.toDataURL('image/png'), 'PNG', 105 - (w / 2), 70, w, h);
-        }
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(22);
-        doc.setTextColor(3, 105, 161); // Primary color
-        const nomeEmpresaUnidade = cliente.unidade ? `${cliente.nome_empresa} - ${cliente.unidade}` : cliente.nome_empresa;
-        doc.text(nomeEmpresaUnidade, 105, 130, { align: 'center' });
-        
+    } else {
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(16);
-        doc.setTextColor(51, 65, 85);
-        const codContratoCurto = contrato.codigo_contrato.split(' ')[0] || `CTR-${contrato.id_contrato}`;
-        doc.text(`Contrato ${codContratoCurto}`, 105, 145, { align: 'center' });
-
-        doc.setFontSize(12);
+        doc.setFontSize(11);
         doc.setTextColor(100, 116, 139);
-        const dataHoje = new Date().toLocaleDateString('pt-BR');
-        doc.text(`Data de Emissão: ${dataHoje}`, 105, 270, { align: 'center' });
+        doc.text('Nenhum ativo vinculado a este contrato.', 14, 110);
+    }
 
-        // --- PÁGINA 2: PREMISSAS ---
-        doc.addPage();
-        
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(16);
-        doc.setTextColor(3, 105, 161);
-        doc.text('1 - PREMISSAS DO CONTRATO', 14, 20);
-        
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(11);
-        doc.setTextColor(51, 65, 85);
-        doc.text('1.1 - XXXXXXX', 14, 30);
-        doc.text('1.2 - XXXXXXX', 14, 38);
-        doc.text('1.3 - XXXXXXX', 14, 46);
+    const sufixoRev = codigoRevisao ? `_${codigoRevisao}` : '';
+    const filename = `Contrato_${codContratoCurto}${sufixoRev}.pdf`;
+    const blob = doc.output('blob');
+    return { doc, blob, filename };
+};
 
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(16);
-        doc.setTextColor(3, 105, 161);
-        doc.text('2 - CLÁUSULAS E RESPONSABILIDADES', 14, 66);
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(11);
-        doc.setTextColor(51, 65, 85);
-        doc.text('2.1 - XXXXXXX', 14, 76);
-        doc.text('2.2 - XXXXXXX', 14, 84);
-        doc.text('2.3 - XXXXXXX', 14, 92);
-
-        // --- PÁGINA 3: INFORMAÇÕES E ESCOPO ---
-        doc.addPage();
-        
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(16);
-        doc.setTextColor(3, 105, 161);
-        doc.text('3 - RESUMO COMERCIAL', 14, 20);
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(11);
-        doc.setTextColor(51, 65, 85);
-        const formatCurrency = (val) => '$ ' + Number(val || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        const formatDate = (str) => str ? str.split('-').reverse().join('/') : '—';
-        
-        doc.text(`Início da Vigência: ${formatDate(contrato.data_inicio)}`, 14, 32);
-        doc.text(`Renovação Prevista: ${formatDate(contrato.data_renovacao)}`, 14, 40);
-        doc.text(`Duração do Contrato: ${contrato.duracao_meses || 24} meses`, 14, 48);
-        doc.text(`Valor Mensal Bruto: ${formatCurrency(contrato.valor_mensal)}`, 14, 56);
-        doc.text(`Número de Ativos Contratados: ${contrato.numero_ativos}`, 14, 64);
-        
-        doc.setFont('helvetica', 'bold');
-        doc.text('Desenvolvido por:', 14, 72);
-        doc.setFont('helvetica', 'normal');
-        doc.text('Equipe de Engenharia IHTECH', 14, 80);
-
-        doc.setFont('helvetica', 'bold');
-        doc.text('Aprovado por:', 105, 72);
-        doc.setFont('helvetica', 'normal');
-        doc.text(`${cliente.nome_empresa} - Representante Legal`, 105, 80);
-
-        // Tabela de Ativos
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(16);
-        doc.setTextColor(3, 105, 161);
-        doc.text('4 - ESCOPO DE SERVIÇOS (ATIVOS)', 14, 100);
-
-        if (ativos.length > 0) {
-            const tableData = ativos.map(a => [
-                a.tag,
-                a.descricao || 'N/A',
-                a.sla,
-                a.preditivo === 'Sim' ? 'Sim' : 'Não',
-                formatCurrency(a.mensalidade_bruta)
-            ]);
-
-            doc.autoTable({
-                startY: 110,
-                head: [['TAG', 'Descrição', 'Criticidade (SLA)', 'Preditivo', 'Mensalidade']],
-                body: tableData,
-                styles: { fontSize: 9 },
-                headStyles: { fillColor: [3, 105, 161] },
-                alternateRowStyles: { fillColor: [241, 245, 249] }
-            });
-        } else {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(11);
-            doc.setTextColor(100, 116, 139);
-            doc.text('Nenhum ativo vinculado a este contrato.', 14, 110);
-        }
-
-        // Salvar PDF
-        doc.save(`Contrato_${codContratoCurto}.pdf`);
-
+// --- Função Global: Download do Contrato em PDF ---
+window.baixarContratoPdf = async (id_contrato, codigoRevisao = '') => {
+    try {
+        const { doc, filename } = await window.gerarContratoPdfBlob(id_contrato, codigoRevisao);
+        doc.save(filename);
     } catch (e) {
         console.error("Erro ao gerar PDF:", e);
-        alert('Não foi possível gerar o documento do contrato. Erro de comunicação com o servidor.');
+        alert(e.message || 'Não foi possível gerar o documento do contrato. Erro de comunicação com o servidor.');
     }
 };

@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aprovação de Contrato - AssetCare</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+            line-height: 1.5;
+        }
+        .topbar {
+            background: #0f172a;
+            color: #fff;
+            padding: 18px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .topbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .topbar-brand img { height: 28px; filter: brightness(0) invert(1); }
+        .topbar-title { font-size: 16px; font-weight: 700; }
+        .topbar-sub { font-size: 12px; color: #94a3b8; }
+        .container {
+            max-width: 1080px;
+            margin: 28px auto 60px;
+            padding: 0 20px;
+        }
+        .card {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 22px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .card h2 {
+            margin: 0 0 14px;
+            font-size: 17px;
+            color: #0f172a;
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+        .badge-rev { background: #e0f2fe; color: #0369a1; }
+        .badge-enviado { background: #fef3c7; color: #b45309; }
+        .badge-aprovado { background: #dbeafe; color: #1d4ed8; }
+        .badge-assinado { background: #d1fae5; color: #065f46; }
+        .badge-revisao { background: #fee2e2; color: #b91c1c; }
+        .badge-cancelado { background: #e2e8f0; color: #475569; }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 14px;
+            margin-top: 16px;
+        }
+        .kpi-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 12px 14px;
+        }
+        .kpi-label { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 600; }
+        .kpi-value { font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 4px; }
+        .pdf-frame {
+            width: 100%;
+            height: 520px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            text-decoration: none;
+            transition: opacity 0.15s, transform 0.1s;
+        }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary { background: #2563eb; color: #fff; }
+        .btn-success { background: #059669; color: #fff; }
+        .btn-warning { background: #d97706; color: #fff; }
+        .btn-outline { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+        .tabs {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 14px;
+        }
+        .tab-btn {
+            padding: 10px 18px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .tab-btn.active-aprovar { background: #2563eb; color: #fff; border-color: #2563eb; }
+        .tab-btn.active-assinar { background: #059669; color: #fff; border-color: #059669; }
+        .tab-btn.active-revisao { background: #d97706; color: #fff; border-color: #d97706; }
+        .panel { display: none; }
+        .panel.active { display: block; }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 14px;
+            margin-bottom: 14px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 6px;
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+        }
+        textarea.form-control { min-height: 110px; resize: vertical; }
+        .sig-wrapper {
+            border: 1px dashed #94a3b8;
+            border-radius: 8px;
+            background: #fff;
+            padding: 8px;
+            margin-bottom: 10px;
+        }
+        #canvas-assinatura {
+            width: 100%;
+            height: 170px;
+            display: block;
+            cursor: crosshair;
+            touch-action: none;
+        }
+        .alert-box {
+            padding: 14px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+        .alert-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+        .alert-success { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+        .alert-warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+        .alert-danger { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+        th { background: #f8fafc; font-size: 11px; text-transform: uppercase; color: #64748b; }
+        .timeline-item {
+            border-left: 3px solid #cbd5e1;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            background: #f8fafc;
+            border-radius: 0 8px 8px 0;
+        }
+        .timeline-item.SOLICITACAO_ENVIADA { border-left-color: #2563eb; }
+        .timeline-item.APROVADO { border-left-color: #0284c7; }
+        .timeline-item.ASSINADO { border-left-color: #059669; }
+        .timeline-item.REVISAO_SOLICITADA { border-left-color: #d97706; }
+        .timeline-item.CANCELADO { border-left-color: #64748b; }
+        .timeline-meta { font-size: 12px; color: #64748b; margin-top: 2px; }
+        .timeline-obs { font-size: 13px; color: #334155; margin-top: 6px; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-brand">
+            <img src="assets/img/logo_ihtech.svg" alt="IHTECH AssetCare" onerror="this.style.display='none'">
+            <div>
+                <div class="topbar-title">AssetCare • Portal de Aprovação de Contrato</div>
+                <div class="topbar-sub">Validação formal com rastreio por revisão</div>
+            </div>
+        </div>
+        <div id="topbar-badges" style="display:flex;gap:8px;align-items:center;"></div>
+    </header>
+
+    <main class="container">
+        <div id="estado-carregando" class="card" style="text-align:center;padding:40px;color:#64748b;">
+            Carregando documento do contrato...
+        </div>
+
+        <div id="estado-erro" class="card" style="display:none;">
+            <div class="alert-box alert-danger" id="msg-erro-principal"></div>
+        </div>
+
+        <div id="conteudo-principal" style="display:none;">
+            <!-- Resumo do Contrato -->
+            <section class="card">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
+                    <div>
+                        <h2 id="titulo-contrato" style="margin-bottom:4px;">Contrato</h2>
+                        <div id="subtitulo-empresa" style="font-size:14px;color:#64748b;"></div>
+                    </div>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <a id="btn-baixar-pdf" href="#" target="_blank" class="btn btn-outline">⬇ Baixar PDF da Revisão</a>
+                    </div>
+                </div>
+
+                <div class="kpi-grid" id="kpi-resumo"></div>
+
+                <div id="bloco-mensagem-admin" class="alert-box alert-info" style="display:none;margin-top:16px;margin-bottom:0;"></div>
+            </section>
+
+            <!-- Leitura do PDF -->
+            <section class="card">
+                <h2>Documento do Contrato (PDF Congelado)</h2>
+                <iframe id="iframe-pdf" class="pdf-frame" title="Visualizador do Contrato"></iframe>
+            </section>
+
+            <!-- Escopo de Ativos -->
+            <section class="card" id="sec-ativos" style="display:none;">
+                <h2>Ativos Cobertos nesta Revisão</h2>
+                <div style="overflow-x:auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>TAG</th>
+                                <th>Descrição</th>
+                                <th>SLA</th>
+                                <th>Preditivo</th>
+                                <th>Mensalidade</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-ativos"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Área de Decisão do Cliente -->
+            <section class="card" id="sec-acoes">
+                <h2>Sua Decisão sobre esta Revisão</h2>
+                <div id="aviso-status-revisao"></div>
+
+                <div id="container-interativo">
+                    <div class="tabs">
+                        <button type="button" class="tab-btn" id="tab-aprovar" onclick="selecionarAba('aprovar')">1. Aprovar Termos</button>
+                        <button type="button" class="tab-btn" id="tab-assinar" onclick="selecionarAba('assinar')">2. Assinar Contrato</button>
+                        <button type="button" class="tab-btn" id="tab-revisao" onclick="selecionarAba('revisao')">Solicitar Revisão</button>
+                    </div>
+
+                    <!-- Painel Aprovar -->
+                    <div class="panel" id="panel-aprovar">
+                        <div class="alert-box alert-info">
+                            <strong>Etapa 1 — Aprovação Comercial:</strong> Ao aprovar os termos desta revisão, sua aprovação será registrada no histórico do contrato e a etapa de <strong>Assinatura</strong> será liberada imediatamente.
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Seu Nome Completo *</label>
+                                <input type="text" id="apr-nome" class="form-control" placeholder="Ex: João Silva">
+                            </div>
+                            <div class="form-group">
+                                <label>Cargo / Documento (opcional)</label>
+                                <input type="text" id="apr-cargo" class="form-control" placeholder="Ex: Gerente de Manutenção / CPF">
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-bottom:16px;">
+                            <label>Observações (opcional)</label>
+                            <textarea id="apr-obs" class="form-control" placeholder="Comentários adicionais sobre a aprovação..."></textarea>
+                        </div>
+                        <button type="button" class="btn btn-primary" id="btn-enviar-aprovacao" onclick="enviarAprovacao()">✓ Confirmar Aprovação dos Termos</button>
+                    </div>
+
+                    <!-- Painel Assinar -->
+                    <div class="panel" id="panel-assinar">
+                        <div id="aviso-precisa-aprovar" class="alert-box alert-warn" style="display:none;">
+                            Para assinar este contrato, conclua primeiro a etapa <strong>1. Aprovar Termos</strong>.
+                        </div>
+                        <div id="form-assinar-wrapper">
+                            <div class="alert-box alert-success">
+                                <strong>Etapa 2 — Assinatura e Ativação:</strong> Você pode assinar eletronicamente no quadro abaixo <strong>e/ou anexar o documento assinado e digitalizado</strong> (PDF, JPG ou PNG).
+                            </div>
+                            <div class="form-grid">
+                                <div class="form-group">
+                                    <label>Nome Completo do Signatário *</label>
+                                    <input type="text" id="ass-nome" class="form-control" placeholder="Ex: João Silva">
+                                </div>
+                                <div class="form-group">
+                                    <label>Cargo / CPF ou CNPJ *</label>
+                                    <input type="text" id="ass-cargo" class="form-control" placeholder="Ex: Diretor Industrial - CPF 000.000.000-00">
+                                </div>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:16px;">
+                                <label>Assinatura Eletrônica (desenhe abaixo)</label>
+                                <div class="sig-wrapper">
+                                    <canvas id="canvas-assinatura"></canvas>
+                                </div>
+                                <button type="button" class="btn btn-outline" style="padding:6px 12px;font-size:12px;" onclick="limparAssinatura()">Limpar Assinatura</button>
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:16px;">
+                                <label>Ou / Também anexar Documento Assinado e Digitalizado (PDF, JPG, PNG)</label>
+                                <input type="file" id="ass-arquivo" class="form-control" accept=".pdf,.png,.jpg,.jpeg">
+                            </div>
+
+                            <div class="form-group" style="margin-bottom:16px;">
+                                <label>Observações (opcional)</label>
+                                <textarea id="ass-obs" class="form-control" placeholder="Informações complementares da assinatura..."></textarea>
+                            </div>
+
+                            <button type="button" class="btn btn-success" id="btn-enviar-assinatura" onclick="enviarAssinatura()">✍ Assinar e Ativar Contrato</button>
+                        </div>
+                    </div>
+
+                    <!-- Painel Solicitar Revisão -->
+                    <div class="panel" id="panel-revisao">
+                        <div class="alert-box alert-warn">
+                            <strong>Solicitar Revisão:</strong> Descreva abaixo tudo o que deseja modificar, alterar ou inserir neste contrato. Sua solicitação será enviada ao AssetCare, registrada no histórico desta revisão e o contrato será reaberto em simulação para emissão da próxima revisão.
+                        </div>
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Seu Nome Completo *</label>
+                                <input type="text" id="rev-nome" class="form-control" placeholder="Ex: João Silva">
+                            </div>
+                            <div class="form-group">
+                                <label>Cargo / E-mail (opcional)</label>
+                                <input type="text" id="rev-cargo" class="form-control" placeholder="Ex: Compras / joao@empresa.com">
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin-bottom:16px;">
+                            <label>O que deseja modificar, alterar ou inserir? *</label>
+                            <textarea id="rev-obs" class="form-control" placeholder="Descreva detalhadamente as alterações solicitadas (ativos, valores, prazos, cláusulas, etc.)..."></textarea>
+                        </div>
+                        <button type="button" class="btn btn-warning" id="btn-enviar-revisao" onclick="enviarSolicitacaoRevisao()">↩ Enviar Solicitação de Revisão</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Histórico Imutável -->
+            <section class="card">
+                <h2>Histórico e Rastreio do Contrato (Imutável)</h2>
+                <div id="lista-historico"></div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get('token');
+        let dadosAtuais = null;
+        let canvasDesenhado = false;
+
+        const formatDate = (str) => str ? str.split('-').reverse().join('/') : '—';
+        const formatDateTime = (iso) => {
+            if (!iso) return '—';
+            try { return new Date(iso).toLocaleString('pt-BR'); } catch (_) { return iso; }
+        };
+        const formatCurrency = (val, moeda = 'USD') => {
+            try {
+                return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: moeda || 'USD' }).format(Number(val) || 0);
+            } catch (_) {
+                return '$ ' + Number(val || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+            }
+        };
+
+        const LABELS_ACAO = {
+            SOLICITACAO_ENVIADA: 'Solicitação Enviada',
+            APROVADO: 'Aprovado pelo Cliente',
+            ASSINADO: 'Assinado e Ativado',
+            REVISAO_SOLICITADA: 'Revisão Solicitada pelo Cliente',
+            CANCELADO: 'Contrato Cancelado (Admin)'
+        };
+
+        function statusBadgeClass(st) {
+            if (st === 'Enviado') return 'badge-enviado';
+            if (st === 'Aprovado') return 'badge-aprovado';
+            if (st === 'Assinado') return 'badge-assinado';
+            if (st === 'Revisão Solicitada') return 'badge-revisao';
+            if (st === 'Cancelado') return 'badge-cancelado';
+            return 'badge-enviado';
+        }
+
+        function selecionarAba(aba) {
+            ['aprovar', 'assinar', 'revisao'].forEach(k => {
+                document.getElementById(`panel-${k}`).classList.remove('active');
+                const btn = document.getElementById(`tab-${k}`);
+                btn.classList.remove('active-aprovar', 'active-assinar', 'active-revisao');
+            });
+            document.getElementById(`panel-${aba}`).classList.add('active');
+            document.getElementById(`tab-${aba}`).classList.add(`active-${aba}`);
+            if (aba === 'assinar') ajustarCanvas();
+        }
+
+        // --- Canvas de Assinatura ---
+        const canvas = document.getElementById('canvas-assinatura');
+        const ctx = canvas.getContext('2d');
+        let desenhando = false;
+
+        function ajustarCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width > 0 && canvas.width !== Math.floor(rect.width)) {
+                canvas.width = Math.floor(rect.width);
+                canvas.height = 170;
+                ctx.lineWidth = 2.2;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = '#0f172a';
+            }
+        }
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches ? e.touches[0] : e;
+            return { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
+        }
+
+        function iniciarDesenho(e) {
+            e.preventDefault();
+            ajustarCanvas();
+            desenhando = true;
+            canvasDesenhado = true;
+            const pos = getPos(e);
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+        }
+        function moverDesenho(e) {
+            if (!desenhando) return;
+            e.preventDefault();
+            const pos = getPos(e);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+        }
+        function pararDesenho() { desenhando = false; }
+
+        canvas.addEventListener('mousedown', iniciarDesenho);
+        canvas.addEventListener('mousemove', moverDesenho);
+        window.addEventListener('mouseup', pararDesenho);
+        canvas.addEventListener('touchstart', iniciarDesenho, { passive: false });
+        canvas.addEventListener('touchmove', moverDesenho, { passive: false });
+        window.addEventListener('touchend', pararDesenho);
+
+        window.limparAssinatura = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            canvasDesenhado = false;
+        };
+
+        async function carregarDados() {
+            if (!token) {
+                document.getElementById('estado-carregando').style.display = 'none';
+                document.getElementById('estado-erro').style.display = 'block';
+                document.getElementById('msg-erro-principal').textContent = 'Token de aprovação não informado na URL.';
+                return;
+            }
+
+            try {
+                const resp = await fetch(`/api/aprovacao/${encodeURIComponent(token)}`);
+                const data = await resp.json();
+                if (!resp.ok) throw new Error(data.error || 'Link inválido.');
+
+                dadosAtuais = data;
+                renderizarTela(data);
+            } catch (err) {
+                document.getElementById('estado-carregando').style.display = 'none';
+                document.getElementById('estado-erro').style.display = 'block';
+                document.getElementById('msg-erro-principal').textContent = err.message;
+            }
+        }
+
+        function renderizarTela(data) {
+            const rev = data.revisao;
+            const snap = data.snapshot || {};
+            const ctr = snap.contrato || {};
+            const ativos = snap.ativos || [];
+
+            document.getElementById('estado-carregando').style.display = 'none';
+            document.getElementById('conteudo-principal').style.display = 'block';
+
+            document.getElementById('topbar-badges').innerHTML = `
+                <span class="badge badge-rev">${rev.codigo_revisao}</span>
+                <span class="badge ${statusBadgeClass(rev.contrato_cancelado ? 'Cancelado' : rev.status_revisao)}">${rev.contrato_cancelado ? 'Cancelado' : rev.status_revisao}</span>
+            `;
+
+            document.getElementById('titulo-contrato').textContent = `${rev.codigo_contrato} (${rev.codigo_revisao})`;
+            document.getElementById('subtitulo-empresa').textContent = `${rev.nome_empresa || ''}${rev.unidade ? ' — ' + rev.unidade : ''}`;
+
+            if (rev.pdf_url) {
+                document.getElementById('btn-baixar-pdf').href = rev.pdf_url;
+                document.getElementById('iframe-pdf').src = rev.pdf_url;
+            }
+
+            document.getElementById('kpi-resumo').innerHTML = `
+                <div class="kpi-box"><div class="kpi-label">Revisão</div><div class="kpi-value">${rev.codigo_revisao}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Vigência</div><div class="kpi-value">${formatDate(ctr.data_inicio)} a ${formatDate(ctr.data_renovacao)}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Ativos Cobertos</div><div class="kpi-value">${ctr.numero_ativos ?? ativos.length}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Valor Mensal</div><div class="kpi-value">${formatCurrency(ctr.valor_mensal, ctr.moeda)}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Solicitado por</div><div class="kpi-value" style="font-size:13px;">${rev.solicitado_por || '—'}<br><span style="font-weight:400;color:#64748b;">${formatDateTime(rev.data_solicitacao)}</span></div></div>
+            `;
+
+            if (rev.mensagem_envio) {
+                const blocoMsg = document.getElementById('bloco-mensagem-admin');
+                blocoMsg.style.display = 'block';
+                blocoMsg.innerHTML = `<strong>Mensagem da equipe AssetCare:</strong><br>${rev.mensagem_envio.replace(/</g, '&lt;').replace(/\n/g, '<br>')}`;
+            }
+
+            // Pré-preencher nome do contato
+            const nomePadrao = rev.contato_nome || '';
+            ['apr-nome', 'ass-nome', 'rev-nome'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && !el.value) el.value = nomePadrao;
+            });
+
+            if (ativos.length > 0) {
+                document.getElementById('sec-ativos').style.display = 'block';
+                document.getElementById('tbody-ativos').innerHTML = ativos.map(a => `
+                    <tr>
+                        <td><strong>${a.tag || '—'}</strong></td>
+                        <td>${a.descricao || '—'}</td>
+                        <td>${a.sla || '—'}</td>
+                        <td>${a.preditivo || 'Não'}</td>
+                        <td>${formatCurrency(a.mensalidade_bruta, ctr.moeda)}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // Controle de estado das ações
+            const avisoEl = document.getElementById('aviso-status-revisao');
+            const interativoEl = document.getElementById('container-interativo');
+            const avisoPrecisaAprovar = document.getElementById('aviso-precisa-aprovar');
+            const formAssinarWrapper = document.getElementById('form-assinar-wrapper');
+
+            if (rev.contrato_cancelado) {
+                avisoEl.innerHTML = '<div class="alert-box alert-danger">Este contrato foi cancelado/arquivado pelo administrador. Nenhuma nova ação está disponível.</div>';
+                interativoEl.style.display = 'none';
+            } else if (!rev.is_revisao_atual) {
+                avisoEl.innerHTML = '<div class="alert-box alert-warn">Esta revisão já foi substituída por uma revisão mais recente. Utilize o link do último e-mail enviado.</div>';
+                interativoEl.style.display = 'none';
+            } else if (rev.status_revisao === 'Assinado') {
+                avisoEl.innerHTML = `<div class="alert-box alert-success"><strong>Contrato Assinado e Ativo (${rev.codigo_revisao})!</strong> Todas as informações estão registradas abaixo no histórico imutável.</div>`;
+                interativoEl.style.display = 'none';
+            } else if (rev.status_revisao === 'Revisão Solicitada') {
+                avisoEl.innerHTML = `<div class="alert-box alert-warn"><strong>Revisão Solicitada (${rev.codigo_revisao}).</strong> Suas observações foram enviadas ao AssetCare. Aguarde o envio da próxima revisão por e-mail.</div>`;
+                interativoEl.style.display = 'none';
+            } else {
+                interativoEl.style.display = 'block';
+                if (rev.status_revisao === 'Enviado') {
+                    avisoEl.innerHTML = '';
+                    document.getElementById('tab-aprovar').disabled = false;
+                    avisoPrecisaAprovar.style.display = 'block';
+                    formAssinarWrapper.style.display = 'none';
+                    selecionarAba('aprovar');
+                } else if (rev.status_revisao === 'Aprovado') {
+                    avisoEl.innerHTML = `<div class="alert-box alert-success"><strong>Termos Aprovados (${rev.codigo_revisao})!</strong> Prossiga abaixo para concluir a assinatura eletrônica e/ou anexar o documento digitalizado.</div>`;
+                    document.getElementById('tab-aprovar').disabled = true;
+                    avisoPrecisaAprovar.style.display = 'none';
+                    formAssinarWrapper.style.display = 'block';
+                    selecionarAba('assinar');
+                }
+            }
+
+            // Renderizar histórico imutável
+            const histEl = document.getElementById('lista-historico');
+            const historico = data.historico || [];
+            if (historico.length === 0) {
+                histEl.innerHTML = '<p style="color:#64748b;font-size:13px;">Nenhum registro encontrado.</p>';
+            } else {
+                histEl.innerHTML = historico.map(h => `
+                    <div class="timeline-item ${h.tipo_acao}">
+                        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center;">
+                            <div>
+                                <span class="badge badge-rev" style="margin-right:6px;">${h.codigo_revisao || '—'}</span>
+                                <strong>${LABELS_ACAO[h.tipo_acao] || h.tipo_acao}</strong>
+                            </div>
+                            <span style="font-size:12px;color:#64748b;">${formatDateTime(h.data_hora)}</span>
+                        </div>
+                        <div class="timeline-meta">
+                            Por: <strong>${h.realizado_por || '—'}</strong>${h.cargo_documento ? ` (${h.cargo_documento})` : ''}
+                        </div>
+                        ${h.observacoes ? `<div class="timeline-obs">${h.observacoes.replace(/</g, '&lt;')}</div>` : ''}
+                        ${h.arquivo_assinado_url ? `<div style="margin-top:8px;"><a href="${h.arquivo_assinado_url}" target="_blank" class="btn btn-outline" style="padding:5px 10px;font-size:12px;">📎 Ver Documento Assinado Digitalizado</a></div>` : ''}
+                    </div>
+                `).join('');
+            }
+        }
+
+        window.enviarAprovacao = async () => {
+            const nome = document.getElementById('apr-nome').value.trim();
+            const cargo = document.getElementById('apr-cargo').value.trim();
+            const obs = document.getElementById('apr-obs').value.trim();
+            if (!nome) { alert('Informe seu nome completo.'); return; }
+
+            const btn = document.getElementById('btn-enviar-aprovacao');
+            btn.disabled = true; btn.textContent = 'Registrando aprovação...';
+            try {
+                const resp = await fetch(`/api/aprovacao/${encodeURIComponent(token)}/aprovar`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ realizado_por: nome, cargo_documento: cargo, observacoes: obs })
+                });
+                const res = await resp.json();
+                if (!resp.ok) throw new Error(res.error || 'Erro ao aprovar.');
+                alert(res.message);
+                await carregarDados();
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                btn.disabled = false; btn.textContent = '✓ Confirmar Aprovação dos Termos';
+            }
+        };
+
+        window.enviarAssinatura = async () => {
+            const nome = document.getElementById('ass-nome').value.trim();
+            const cargo = document.getElementById('ass-cargo').value.trim();
+            const obs = document.getElementById('ass-obs').value.trim();
+            const fileInput = document.getElementById('ass-arquivo');
+            const arquivo = fileInput.files && fileInput.files[0];
+
+            if (!nome) { alert('Informe o nome completo do signatário.'); return; }
+            if (!canvasDesenhado && !arquivo) {
+                alert('Desenhe sua assinatura no quadro eletrônico ou anexe o documento assinado e digitalizado.');
+                return;
+            }
+
+            const btn = document.getElementById('btn-enviar-assinatura');
+            btn.disabled = true; btn.textContent = 'Enviando assinatura...';
+            try {
+                const fd = new FormData();
+                fd.append('realizado_por', nome);
+                fd.append('cargo_documento', cargo);
+                fd.append('observacoes', obs);
+                if (canvasDesenhado) {
+                    fd.append('assinatura_base64', canvas.toDataURL('image/png'));
+                }
+                if (arquivo) {
+                    fd.append('arquivo_assinado', arquivo);
+                }
+
+                const resp = await fetch(`/api/aprovacao/${encodeURIComponent(token)}/assinar`, {
+                    method: 'POST',
+                    body: fd
+                });
+                const res = await resp.json();
+                if (!resp.ok) throw new Error(res.error || 'Erro ao registrar assinatura.');
+                alert(res.message);
+                await carregarDados();
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                btn.disabled = false; btn.textContent = '✍ Assinar e Ativar Contrato';
+            }
+        };
+
+        window.enviarSolicitacaoRevisao = async () => {
+            const nome = document.getElementById('rev-nome').value.trim();
+            const cargo = document.getElementById('rev-cargo').value.trim();
+            const obs = document.getElementById('rev-obs').value.trim();
+
+            if (!nome) { alert('Informe seu nome completo.'); return; }
+            if (!obs) { alert('Descreva o que deseja modificar, alterar ou inserir no contrato.'); return; }
+
+            const btn = document.getElementById('btn-enviar-revisao');
+            btn.disabled = true; btn.textContent = 'Enviando solicitação...';
+            try {
+                const resp = await fetch(`/api/aprovacao/${encodeURIComponent(token)}/solicitar-revisao`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ realizado_por: nome, cargo_documento: cargo, observacoes: obs })
+                });
+                const res = await resp.json();
+                if (!resp.ok) throw new Error(res.error || 'Erro ao solicitar revisão.');
+                alert(res.message);
+                await carregarDados();
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                btn.disabled = false; btn.textContent = '↩ Enviar Solicitação de Revisão';
+            }
+        };
+
+        carregarDados();
+    </script>
+</body>
+</html>
+

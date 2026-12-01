@@ -456,76 +456,26 @@
                 }
             };
 
-            // --- Botão Executar Contrato ---
-            document.getElementById('btn-executar-contrato').addEventListener('click', async () => {
-                if (!idContrato) { alert('Nenhum contrato em simulação.'); return; }
+            // --- Botão Executar Contrato (fluxo legado removido; usar envio de revisão por e-mail) ---
+            const btnExecutar = document.getElementById('btn-executar-contrato');
+            if (btnExecutar) {
+                btnExecutar.addEventListener('click', () => {
+                    alert('Para solicitar aprovação ao cliente com envio de PDF e rastreio (REV00/REV01), utilize o botão "Solicitar Aprovação ao Cliente" na tela de Contratos.');
+                });
+            }
 
-                const confirmou = confirm('Deseja executar este contrato? O status será alterado para "Solicitado".');
-                if (!confirmou) return;
-
-                const btn = document.getElementById('btn-executar-contrato');
-                btn.disabled = true;
-                btn.textContent = 'Processando...';
-
-                try {
-                    const resp = await fetch(`/api/contratos/${idContrato}`, {
-                        method: 'PATCH',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ status: 'Solicitado' })
-                    });
-
-                    if (resp.ok) {
-                        sessionStorage.removeItem('id_contrato_ativo');
-                        alert('Contrato gerado com sucesso!');
-                        window.location.href = 'contratos.html';
-                    } else {
-                        alert('Erro ao executar contrato.');
-                        btn.disabled = false;
-                        btn.textContent = 'Executar Contrato';
-                    }
-                } catch (e) {
-                    alert('Erro de conexão.');
-                    btn.disabled = false;
-                    btn.textContent = 'Executar Contrato';
-                }
-            });
-            // --- Eventos de Aprovação Cliente ---
+            // --- Botões de Aprovação/Recusa Cliente (fluxo legado removido; usar link seguro do e-mail) ---
             const btnAprovar = document.getElementById('btn-aprovar-contrato');
             if (btnAprovar) {
-                btnAprovar.addEventListener('click', async () => {
-                    if (!confirm('Deseja aprovar os valores e ativar este contrato?')) return;
-                    btnAprovar.disabled = true; btnAprovar.textContent = 'Aprovando...';
-                    try {
-                        const resp = await fetch(`/api/contratos/${idContrato}`, {
-                            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ status: 'Ativo' })
-                        });
-                        if (resp.ok) {
-                            alert('Contrato Aprovado! Bem-vindo ao AssetCare.');
-                            window.location.href = 'contratos.html';
-                        }
-                    } catch (e) { alert('Erro de conexão.'); btnAprovar.disabled = false; }
+                btnAprovar.addEventListener('click', () => {
+                    alert('A aprovação, assinatura e solicitação de revisão são realizadas pelo link seguro enviado no e-mail do contrato, com rastreio por revisão (REV00/REV01).');
                 });
             }
 
             const btnNegar = document.getElementById('btn-negar-contrato');
             if (btnNegar) {
-                btnNegar.addEventListener('click', async () => {
-                    const motivo = prompt('Por favor, informe o motivo da recusa (para que a IHTECH possa ajustar a proposta):');
-                    if (motivo === null) return;
-                    if (motivo.trim() === '') { alert('O motivo é obrigatório para recusar a proposta.'); return; }
-                    
-                    btnNegar.disabled = true; btnNegar.textContent = 'Recusando...';
-                    try {
-                        const resp = await fetch(`/api/contratos/${idContrato}`, {
-                            method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ status: 'Negado', motivo_recusa: motivo })
-                        });
-                        if (resp.ok) {
-                            alert('Proposta Recusada. O administrador foi notificado do motivo.');
-                            window.location.href = 'contratos.html';
-                        }
-                    } catch (e) { alert('Erro de conexão.'); btnNegar.disabled = false; }
+                btnNegar.addEventListener('click', () => {
+                    alert('Para solicitar revisão ou alterações no contrato, utilize o link seguro enviado no e-mail da proposta.');
                 });
             }
 
